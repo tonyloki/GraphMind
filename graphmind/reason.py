@@ -9,7 +9,8 @@ from sqlalchemy import func, select
 
 from .db import Chunk, Document, Posting, Workspace, active, db, digest, env, uid
 from .index import collection, neighbors, scope, vectors
-from .joins import supplier_location
+from .joins import supplier_location, chain_proof
+from .models import usage
 from .models import ID, PROFILE, chat, embed, entities, reranker, sentences, tokens
 
 
@@ -103,6 +104,9 @@ class State(TypedDict, total=False):
     frontier: list
     seen: list
     depth: int
+    scores: dict
+    rewrites: list
+    channels: dict
     result: dict
 
 
@@ -164,6 +168,14 @@ def retrieve(st):
     return dict(
         rows=data,
         ranked=ranked,
+        channels={
+            k: [
+                ("dense" if i % 2 == 0 else "bm25")
+                for i, ids in enumerate(lists)
+                if k in ids
+            ]
+            for k in ranked
+        },
         paths=[],
         frontier=[(x, []) for x in keys[:8]],
         seen=[],
@@ -234,13 +246,28 @@ def rank(st):
     data = st["rows"]
     graph_ids = list(dict.fromkeys(k for path in st["paths"] for k in path))
     lists = [st["ranked"], graph_ids]
+    rewrites = []
+    grades = {}
+    channels = {k: list(v) for k, v in st["channels"].items()}
+    for k in graph_ids:
+        channels.setdefault(k, []).append("graph")
     # Recover passages missed by extraction using evidence-bound bridge identifiers.
     if st["mode"] == "adaptive" and st["paths"]:
         terms = sorted(set(st["seen"]) - set(re.findall(ID, st["q"])))[:3]
         with db(st["w"]) as s:
             check(s, st["w"], st["epoch"])
             for key in terms:
-                ids = bm25(s, st["w"], key)
+                rewritten = (
+                    key
+                    + " "
+                    + " ".join(
+                        t for t in tokens(st["q"]) if len(t) > 4 and "-" not in t
+                    )
+                )
+                rewrites.append(rewritten)
+                ids = bm25(s, st["w"], rewritten)
+                for k in ids:
+                    channels.setdefault(k, []).append("rewrite")
                 data.update(
                     {
                         c.id: c
@@ -252,16 +279,37 @@ def rank(st):
     if ids and st["mode"] != "vector":
         pairs = [(st["q"], data[k].body) for k in ids]
         scores = reranker().predict(pairs, show_progress_bar=False)
+        grades = {k: float(v) for k, v in zip(ids, scores, strict=True)}
         if not np.isfinite(scores).all():
             raise ValueError
         ids = [k for _, k in sorted(zip(scores, ids, strict=True), reverse=True)]
         # Pack bridge evidence together with a relevant endpoint.
-        for k in ids[:3]:
+        for k in (
+            ids[:3]
+            if not re.fullmatch(
+                r"where is " + ID + r"(?: based| located| headquartered)?[?]?",
+                st["q"],
+                re.I,
+            )
+            else []
+        ):
             options = [p for p in st["paths"] if p[-1] == k and len(p) > 1]
             if options:
                 ids = list(dict.fromkeys(min(options, key=len) + ids))
                 break
-    return {"ranked": ids[:8], "rows": data}
+    # Prefer complete three-edge paths for nested relationship questions.
+    if re.search(r"\b(owner|parent|manufacturer)\b", st["q"], re.I):
+        full = [
+            path
+            for path in st["paths"]
+            if len(path) == 3 and all(k in grades for k in path)
+        ]
+        if full:
+            best = max(full, key=lambda path: sum(grades[k] for k in path))
+            ids = list(dict.fromkeys(best + ids))
+    return dict(
+        ranked=ids[:8], rows=data, scores=grades, rewrites=rewrites, channels=channels
+    )
 
 
 def generate(st):
@@ -278,14 +326,17 @@ def generate(st):
                 seen.add(quote)
     citations = citations[:80]
     claims = []
-    proof = supplier_location(q, citations)
+    proof = chain_proof(q, citations)
+    if proof is None:
+        proof = supplier_location(q, citations)
     verified = proof is not None or bool(env("GENERATE_MODEL"))
     if proof is not None:
         claims = proof
     elif citations and env("GENERATE_MODEL"):
         if not env("VERIFY_MODEL"):
             raise RuntimeError
-        evidence = {c["id"]: c["quote"] for c in citations}
+        aliases = {str(i): c["id"] for i, c in enumerate(citations, 1)}
+        evidence = {str(i): c["quote"] for i, c in enumerate(citations, 1)}
         drafts = chat(
             "GENERATE",
             'Answer only with supported atomic statements. Return {"claims":[{"text":"...","ids":["source id"]}]}. Include all bridge evidence. Abstain via empty list.',
@@ -293,15 +344,35 @@ def generate(st):
         )
         for draft in drafts["claims"][:8]:
             ids = draft["ids"]
-            if not ids or not all(k in evidence for k in ids):
+            if (
+                not isinstance(draft.get("text"), str)
+                or not draft["text"].strip()
+                or len(draft["text"]) > 2000
+            ):
+                continue
+            if (
+                not isinstance(ids, list)
+                or not ids
+                or not all(isinstance(k, str) and k in evidence for k in ids)
+            ):
+                continue
+            numbers = set(re.findall(r"\b[0-9]+(?:[.,][0-9]+)?\b", draft["text"]))
+            combined = " ".join(evidence[k] for k in ids)
+            if not numbers.issubset(
+                set(re.findall(r"\b[0-9]+(?:[.,][0-9]+)?\b", combined))
+            ):
+                continue
+            if not set(re.findall(ID, draft["text"])).issubset(
+                set(re.findall(ID, combined))
+            ):
                 continue
             verdict = chat(
                 "VERIFY",
-                'Check whether every part follows from the cited text including identity, dates and numbers. Reject conflicts or irrelevant citations. Return {"supported":true} or {"supported":false}.',
-                dict(claim=draft["text"], sources=[evidence[k] for k in ids]),
+                'Check whether every part answers the question and follows from the cited text including identity, dates and numbers. Reject conflicts with the retrieved evidence, multiple claims or irrelevant citations. Return {"supported":true} or {"supported":false}.',
+                dict(question=q, claim=draft["text"], cited_ids=ids, evidence=evidence),
             )
             if verdict.get("supported") is True:
-                claims.append((draft["text"], ids))
+                claims.append((draft["text"], [aliases[k] for k in ids]))
     else:
         # Offline extractive mode can only return exact spans. Require anchor coverage.
         words = set(tokens(q)) - set(
@@ -373,7 +444,9 @@ def generate(st):
                 text=t,
                 kind="direct" if len(ids) == 1 else "derived",
                 citation_ids=ids,
-                premise_ids=["1", "2"] if proof and i == 3 else [],
+                premise_ids=[str(n) for n in range(1, i)]
+                if proof and len(ids) > 1
+                else [],
             )
             for i, (t, ids) in enumerate(claims, 1)
         ],
@@ -384,6 +457,32 @@ def generate(st):
         citations=refs,
         degradations=[],
         hops=st["depth"],
+        relationships=[
+            dict(
+                subject=a,
+                predicate=p,
+                object=b,
+                chunk_id=k,
+                start_cp=st["rows"][k].start + start,
+                end_cp=st["rows"][k].start + end,
+            )
+            for k in st["ranked"]
+            for a, p, b, start, end in st["rows"][k].facts
+        ][:80],
+        retrieval=[
+            dict(
+                chunk_id=k,
+                document_id=st["rows"][k].doc,
+                revision_id=st["rows"][k].revision,
+                rank=i,
+                channels=sorted(set(st["channels"].get(k, []))),
+                score=st["scores"].get(k),
+            )
+            for i, k in enumerate(st["ranked"], 1)
+        ],
+        paths=[path for path in st["paths"] if all(k in st["ranked"] for k in path)],
+        rewrites=st["rewrites"],
+        goals=st["goals"],
     )
     return {"result": result}
 
@@ -403,7 +502,13 @@ workflow = flow.compile()
 def answer(w, q, mode):
     with db(w) as s:
         epoch = s.get(Workspace, (w, w)).epoch
-    result = workflow.invoke(dict(w=w, q=q, mode=mode, epoch=epoch))["result"]
+    calls = []
+    token = usage.set(calls)
+    try:
+        result = workflow.invoke(dict(w=w, q=q, mode=mode, epoch=epoch))["result"]
+        result["model_calls"] = calls
+    finally:
+        usage.reset(token)
     with db(w) as s:
         check(s, w, epoch)
     return result

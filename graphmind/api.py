@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, update
+from sqlalchemy.exc import OperationalError
 
 from .db import Chunk, Document, Job, active, db, digest, lock, uid, workspaces
 from .db import Member
@@ -44,6 +45,11 @@ async def problem(request, exc):
         ),
         status_code=status,
     )
+
+
+@app.exception_handler(OperationalError)
+async def storage_error(request, exc):
+    return await problem(request, HTTPException(503, "storage_unavailable"))
 
 
 @app.middleware("http")
@@ -136,7 +142,7 @@ def mutate(request, response, kind, d=None, file=None):
             fail(413, "too_large")
         if (
             not raw
-            or not name.lower().endswith((".pdf", ".txt"))
+            or not name.lower().endswith((".pdf", ".txt", ".csv", ".docx"))
             or name.lower().endswith(".pdf") != raw.startswith(b"%PDF-")
         ):
             fail(415, "unsupported_file")
@@ -318,6 +324,48 @@ def query(body: Question, request: Request):
     with db(request.state.w) as s:
         validate_grant(s, request)
     return result
+
+
+@router.get("/membership")
+def membership(request: Request):
+    return {
+        "workspace": request.state.w,
+        "role": request.state.role,
+        "actor": request.state.actor,
+        "expires": request.state.exp,
+    }
+
+
+@router.get("/members")
+def members(request: Request):
+    if request.state.role != "admin":
+        fail(403, "forbidden")
+    w = request.state.w
+    with db(w) as s:
+        validate_grant(s, request)
+        return [
+            {"actor": m.id, "role": m.role}
+            for m in s.scalars(
+                select(Member).where(Member.w == w, Member.role != "revoke")
+            )
+        ]
+
+
+@router.delete("/members/{actor}")
+def revoke_member(actor: str, request: Request):
+    if request.state.role != "admin" or actor == request.state.actor:
+        fail(403, "forbidden")
+    w = request.state.w
+    with db(w) as s:
+        space = lock(s, w)
+        validate_grant(s, request)
+        member = s.get(Member, (w, actor))
+        if not member:
+            fail(404, "missing")
+        member.role = "revoke"
+        member.grant_id = uid()
+        space.epoch += 1
+    return {"revoked": True}
 
 
 app.include_router(router)

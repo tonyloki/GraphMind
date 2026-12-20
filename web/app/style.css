@@ -175,3 +175,35 @@ em {
     overflow: auto;
   }
 }
+
+details {
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #17664c;
+}
+.edges button,
+.passage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #cedad2;
+}
+.edges b {
+  padding: 6px 10px;
+  background: #deebe2;
+  border-radius: 12px;
+}
+button[aria-pressed="true"] {
+  background: #c6e2d4;
+}
+aside input[type="file"] {
+  max-width: 100%;
+  font-size: 12px;
+}

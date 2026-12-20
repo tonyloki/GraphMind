@@ -76,7 +76,13 @@ def project(w, chunks):
   FOREACH (f IN r.facts |
    MERGE (a:Assertion {w:$w,chunk:r.id,start:f.start,end:f.end,p:f.p})
    SET a.subject=f.a,a.object=f.b,a.doc=r.doc,a.build=r.build
-   MERGE (a)-[:SUPPORTED_BY {w:$w}]->(c))
+   MERGE (a)-[:SUPPORTED_BY {w:$w}]->(c)
+   FOREACH (x IN CASE WHEN f.a IN r.entities THEN [f.a] ELSE [] END |
+     MERGE (subject:Entity {w:$w,key:x})
+     MERGE (a)-[:SUBJECT {w:$w}]->(subject))
+   FOREACH (x IN CASE WHEN f.b IN r.entities THEN [f.b] ELSE [] END |
+     MERGE (object:Entity {w:$w,key:x})
+     MERGE (a)-[:OBJECT {w:$w}]->(object)))
   """,
             w=w,
             rows=rows,
@@ -106,8 +112,10 @@ def cleanup(w, doc, build):
 def neighbors(w, keys):
     rows, _, _ = graph().execute_query(
         """
- MATCH (e:Entity {w:$w})<-[:MENTIONS {w:$w}]-(c:Chunk {w:$w})
- WHERE e.key IN $keys RETURN DISTINCT c.id AS id ORDER BY id LIMIT 120
+ MATCH (e:Entity {w:$w})<-[link:SUBJECT|OBJECT]-(a:Assertion {w:$w})-[:SUPPORTED_BY {w:$w}]->(c:Chunk {w:$w})
+ WHERE link.w=$w AND e.key IN $keys
+ RETURN DISTINCT c.id AS id ORDER BY id LIMIT 120
+
  """,
         w=w,
         keys=list(keys),

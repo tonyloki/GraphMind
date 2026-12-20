@@ -171,3 +171,117 @@ def test_revocation():
     assert client.get(docs, headers=h).status_code == 200
     grant(W, "editor", "revoke")
     assert client.get(docs, headers=h).status_code == 401
+
+
+def test_formats_and_persistence():
+    import io
+    from docx import Document as Word
+    from reportlab.pdfgen.canvas import Canvas
+    from graphmind.db import active, db, Chunk
+
+    init()
+    docx = io.BytesIO()
+    doc = Word()
+    doc.add_paragraph("PLANT-8 manufactures BOX-9.")
+    doc.add_table(rows=1, cols=1).cell(0, 0).text = "Warehouse"
+    doc.save(docx)
+    pdf = io.BytesIO()
+    c = Canvas(pdf)
+    c.drawString(80, 750, "Page one.")
+    c.showPage()
+    c.drawString(80, 750, "PLANT-8 is located in London.")
+    c.save()
+    for name, raw, expected, page in [
+        ("a.docx", docx.getvalue(), "Warehouse", None),
+        ("a.pdf", pdf.getvalue(), "London", 2),
+        ("a.csv", b'name,city\nAcme,"London, UK"', "city=London, UK", None),
+    ]:
+        r = client.post(docs, headers=headers(), files={"file": (name, raw)})
+        assert r.status_code == 202
+        engine.dispose()
+        assert run(W)
+        engine.dispose()
+        with db(W) as s:
+            chunks = list(
+                s.scalars(active(W).where(Chunk.doc == r.json()["document_id"]))
+            )
+            assert any(expected in row.body and row.page == page for row in chunks)
+    assert (
+        client.post(
+            docs, headers=headers(), files={"file": ("a.docx", b"not a zip")}
+        ).status_code
+        == 202
+    )
+    assert run(W)
+
+
+def test_provider_down(monkeypatch):
+    init()
+    upload("LAB-8 owns NODE-3.")
+    monkeypatch.setenv("GENERATE_MODEL", "unavailable")
+    monkeypatch.setenv("VERIFY_MODEL", "unavailable")
+    monkeypatch.setenv("GENERATE_URL", "http://127.0.0.1:1/chat")
+    monkeypatch.delenv("CHAT_KEY", raising=False)
+    monkeypatch.delenv("GENERATE_KEY", raising=False)
+    r = client.post(
+        base + "/answers",
+        headers=headers(),
+        json={"mode": "vector", "question": "Who owns NODE-3?"},
+    )
+    assert r.status_code == 503 and "answer" not in r.json()
+
+
+def test_authority_down(monkeypatch):
+    import graphmind.db as store
+    from sqlalchemy import create_engine
+
+    init()
+    h = headers()
+    offline = create_engine(
+        "postgresql+psycopg://127.0.0.1:1/missing", connect_args={"connect_timeout": 2}
+    )
+    with monkeypatch.context() as m:
+        m.setattr(store, "engine", offline)
+        r = client.get(docs, headers=h)
+        assert (
+            r.status_code == 503 and r.json()["error"]["code"] == "storage_unavailable"
+        )
+    offline.dispose()
+    assert client.get(docs, headers=h).status_code == 200
+
+
+def test_admin_revoke():
+    init()
+    grants[W, "editor"] = grant(W, "editor", "editor")
+    h = headers(role="editor")
+    assert client.get(base + "/members", headers=h).status_code == 403
+    assert client.delete(base + "/members/editor", headers=headers()).status_code == 200
+    assert client.get(docs, headers=h).status_code == 401
+
+
+def test_three_hop_and_lost_lease():
+    from graphmind.db import Job, db
+
+    init()
+    upload("VENDOR-2 supplies DEVICE-5.")
+    upload("CORP-11 owns VENDOR-2.")
+    r = client.post(
+        docs,
+        headers=headers(),
+        files={"file": ("office.txt", "CORP-11 is based in Madrid.")},
+    )
+    with db(W) as s:
+        j = s.get(Job, (W, r.json()["job_id"]))
+        j.state = "running"
+        j.updated = 0
+        j.lease = str(uuid.uuid4())
+    assert run(W)
+    q = "Where is the owner of the supplier of DEVICE-5 based?"
+    result = answer(W, q, "adaptive")
+    assert result["status"] == "answered" and "Madrid" in result["answer"]
+    assert max(map(len, result["paths"])) == 3
+    assert result["rewrites"]
+    assert len(result["claims"][-1]["citation_ids"]) == 3
+    assert (
+        answer(W, q.replace("DEVICE-5", "DEVICE-6"), "graph")["status"] == "abstained"
+    )

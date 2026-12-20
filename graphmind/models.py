@@ -5,12 +5,42 @@ import re
 from functools import lru_cache
 
 import httpx
+from contextvars import ContextVar
 
 from .db import digest, env
 
+usage = ContextVar("usage", default=None)
+
+
+def schema(role):
+    text = {"type": "string"}
+    string_list = {"type": "array", "items": text}
+
+    def obj(**props):
+        return {
+            "type": "object",
+            "properties": props,
+            "required": list(props),
+            "additionalProperties": False,
+        }
+
+    schemas = {
+        "PLAN": obj(queries=string_list),
+        "EXTRACT": obj(facts={"type": "array", "items": string_list}),
+        "GENERATE": obj(
+            claims={"type": "array", "items": obj(text=text, ids=string_list)}
+        ),
+        "VERIFY": obj(supported={"type": "boolean"}),
+    }
+    return {
+        "type": "json_schema",
+        "json_schema": {"name": role.lower(), "strict": True, "schema": schemas[role]},
+    }
+
+
 EMBED = env("EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
 RANK = env("RANK_MODEL", "cross-encoder/ms-marco-MiniLM-L6-v2")
-PROFILE = digest("|".join([EMBED, (env("EXTRACT_MODEL") or "rules"), "v1"]))
+PROFILE = digest("|".join([EMBED, (env("EXTRACT_MODEL") or "rules"), "v2"]))
 
 
 @lru_cache
@@ -52,6 +82,11 @@ def chat(role, instruction, data):
         timeout=45,
         json={
             "model": model,
+            **(
+                {"response_format": schema(role), "temperature": 0, "max_tokens": 512}
+                if env("CHAT_SCHEMA") == "1"
+                else {}
+            ),
             "messages": [
                 {
                     "role": "system",
@@ -63,7 +98,22 @@ def chat(role, instruction, data):
         },
     )
     r.raise_for_status()
-    return json.loads(r.json()["choices"][0]["message"]["content"])
+    payload = r.json()
+    meter = usage.get()
+    if meter is not None:
+        counts = payload.get("usage") or {}
+        i, o = counts.get("prompt_tokens"), counts.get("completion_tokens")
+        price_in, price_out = (
+            env(role + "_INPUT_USD_PER_M"),
+            env(role + "_OUTPUT_USD_PER_M"),
+        )
+        cost = (
+            (float(price_in) * i + float(price_out) * o) / 1_000_000
+            if price_in and price_out and i is not None and o is not None
+            else None
+        )
+        meter.append(dict(role=role, input_tokens=i, output_tokens=o, cost_usd=cost))
+    return json.loads(payload["choices"][0]["message"]["content"])
 
 
 def tokens(text):

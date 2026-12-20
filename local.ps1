@@ -12,7 +12,7 @@ if (!(Test-Path -LiteralPath '.env')) {
     if ($LASTEXITCODE) {exit $LASTEXITCODE}
 }
 foreach ($line in (Get-Content .env)) {
-    if ($line -match '^([A-Z_]+)=(.*)$') {
+    if ($line -match '^([A-Z_][A-Z0-9_]*)=(.*)$') {
         [Environment]::SetEnvironmentVariable($Matches[1],$Matches[2],'Process')
     }
 }
@@ -25,7 +25,7 @@ switch ($Action) {
     'eval' {
         $env:EVAL_WORKSPACE=$workspace
         $env:EVAL_TOKEN= & $python -m graphmind.token $workspace evaluator reader
-        & $python -m graphmind.evaluate examples/cases.jsonl
+        & $python -m graphmind.evaluate examples/benchmark.jsonl
     }
 }
 exit $LASTEXITCODE

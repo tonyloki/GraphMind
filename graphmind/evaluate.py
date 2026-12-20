@@ -42,6 +42,13 @@ async def evaluate(path):
                         )
                         report["seconds"] = time.monotonic() - start
                         result = r.raise_for_status().json()
+                        calls = result["model_calls"]
+                        report["model_calls"] = len(calls)
+                        report["chat_cost_usd"] = (
+                            sum(c["cost_usd"] for c in calls)
+                            if calls and all(c["cost_usd"] is not None for c in calls)
+                            else None
+                        )
                         cites = result["citations"]
                         answer = result["answer"] or ""
                         contexts = [c["quote"] for c in cites]
@@ -54,6 +61,52 @@ async def evaluate(path):
                         report["complete_support"] = (
                             all(span in contexts for span in case["required_quotes"])
                             if case["required_quotes"]
+                            else None
+                        )
+                        gold = case["required_quotes"]
+                        passages = []
+                        for hit in result["retrieval"]:
+                            url = "documents/{document_id}/revisions/{revision_id}/chunks/{chunk_id}".format(
+                                **hit
+                            )
+                            passages.append(
+                                (await client.get(url))
+                                .raise_for_status()
+                                .json()["quote"]
+                            )
+                        report["recall"] = (
+                            sum(any(span in p for p in passages) for span in gold)
+                            / len(gold)
+                            if gold
+                            else None
+                        )
+                        report["rr"] = (
+                            next(
+                                (
+                                    1 / i
+                                    for i, p in enumerate(passages, 1)
+                                    if any(span in p for span in gold)
+                                ),
+                                0,
+                            )
+                            if gold
+                            else None
+                        )
+                        report["correct_abstention"] = (
+                            report["abstained"] if not case["reference"] else None
+                        )
+                        report["gold_quote_precision"] = (
+                            sum(q in gold for q in contexts) / len(contexts)
+                            if contexts and gold
+                            else None
+                        )
+                        report["chain_success"] = (
+                            bool(
+                                report["contains_reference"]
+                                and report["complete_support"]
+                                and result["status"] == "answered"
+                            )
+                            if len(gold) > 1
                             else None
                         )
                         report["valid_spans"] = 0

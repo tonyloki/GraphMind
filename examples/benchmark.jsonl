@@ -1,0 +1,5 @@
+{"id":"direct","question":"Where is HOLD-9 based?","reference":"Bengaluru","required_quotes":["HOLD-9 is based in Bengaluru."]}
+{"id":"two","question":"Where is the supplier of PART-7 based?","reference":"Chennai","required_quotes":["ORG-42 supplies PART-7.","ORG-42 is based in Chennai."]}
+{"id":"three","question":"Where is the owner of the supplier of PART-7 based?","reference":"Bengaluru","required_quotes":["ORG-42 supplies PART-7.","HOLD-9 owns ORG-42.","HOLD-9 is based in Bengaluru."]}
+{"id":"unknown","question":"Where is the supplier of PART-111 based?","reference":"","required_quotes":[]}
+{"id":"gap","question":"Where is the manufacturer of PART-7 based?","reference":"","required_quotes":[]}

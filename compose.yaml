@@ -5,6 +5,7 @@ x-service: &service
     WORKSPACES: ${WORKSPACES:?required}
     JWT_SECRET: ${JWT_SECRET:?required}
     NEO4J_PASSWORD: ${NEO4J_PASSWORD:?required}
+    CHAT_SCHEMA: ${CHAT_SCHEMA:-0}
     CHAT_URL: ${CHAT_URL:-}
     CHAT_KEY: ${CHAT_KEY:-}
     EXTRACT_MODEL: ${EXTRACT_MODEL:-}

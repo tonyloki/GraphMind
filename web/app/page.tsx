@@ -11,7 +11,8 @@ type Citation = {
   start_cp: number;
   end_cp: number;
 };
-type Result = {
+import { Inspection, Evaluation, type Trace } from "./inspection";
+type Result = Trace & {
   status: string;
   reason: string;
   answer: string | null;
@@ -31,6 +32,8 @@ export default function Home() {
     [mode, setMode] = useState("adaptive");
   const [result, setResult] = useState<Result>(),
     [source, setSource] = useState<Citation>();
+  const [me, setMe] = useState<{ actor: string; role: string }>();
+  const [members, setMembers] = useState<{ actor: string; role: string }[]>([]);
   const base = "/v1/workspaces/" + encodeURIComponent(workspace.trim());
   async function api(
     path: string,
@@ -70,6 +73,9 @@ export default function Home() {
     }
   }
   async function refresh() {
+    const identity = await api("/membership");
+    setMe(identity);
+    setMembers(identity.role === "admin" ? await api("/members") : []);
     let next = "",
       items: Doc[] = [];
     do {
@@ -154,62 +160,120 @@ export default function Home() {
         <div className="grid">
           <aside>
             <small>LIBRARY · {docs.length}</small>
-            <label className="upload">
-              ＋ Add documents
-              <input
-                disabled={!!busy}
-                type="file"
-                multiple
-                accept=".txt,.pdf"
-                onChange={(e) => {
-                  const files = Array.from(e.target.files || []);
-                  e.target.value = "";
-                  task("Uploading", async () => {
-                    for (const f of files) {
-                      const data = new FormData();
-                      data.set("file", f);
-                      await mutate("/documents", "POST", data);
-                    }
-                  });
-                }}
-              />
-            </label>
+            <details>
+              <summary>
+                {me?.actor} / {me?.role}
+              </summary>
+              {workspace}
+              {members.map((m) => (
+                <div key={m.actor}>
+                  {m.actor} / {m.role}
+                  {me?.actor !== m.actor && (
+                    <button
+                      disabled={!!busy}
+                      onClick={() =>
+                        confirm("Revoke " + m.actor + "?") &&
+                        task("Revoking", async () => {
+                          await api(
+                            "/members/" + encodeURIComponent(m.actor),
+                            "DELETE",
+                          );
+                          await refresh();
+                        })
+                      }
+                    >
+                      Revoke
+                    </button>
+                  )}
+                </div>
+              ))}
+            </details>
+            {me?.role !== "reader" && (
+              <label className="upload">
+                ＋ Add documents
+                <input
+                  disabled={!!busy}
+                  type="file"
+                  multiple
+                  accept=".txt,.pdf,.docx,.csv"
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files || []);
+                    e.target.value = "";
+                    task("Uploading", async () => {
+                      for (const f of files) {
+                        const data = new FormData();
+                        data.set("file", f);
+                        await mutate("/documents", "POST", data);
+                      }
+                    });
+                  }}
+                />
+              </label>
+            )}
             {docs.map((d) => (
               <article key={d.document_id}>
                 <b>{d.display_name}</b>
-                <div>
-                  <button
-                    disabled={!!busy}
-                    onClick={() =>
-                      task("Reindexing", () =>
-                        mutate(
-                          "/documents/" + d.document_id + "/reindex",
-                          "POST",
-                          undefined,
-                          d.generation,
-                        ),
-                      )
-                    }
-                  >
-                    Re-index
-                  </button>
-                  <button
-                    disabled={!!busy}
-                    onClick={() =>
-                      confirm("Delete " + d.display_name + "?") &&
-                      task("Deleting", () =>
-                        mutate(
-                          "/documents/" + d.document_id,
-                          "DELETE",
-                          undefined,
-                          d.generation,
-                        ),
-                      )
-                    }
-                  >
-                    Delete
-                  </button>
-                </div>
+                {me?.role !== "reader" && (
+                  <div>
+                    <label>
+                      Replace
+                      <input
+                        type="file"
+                        disabled={!!busy}
+                        accept=".pdf,.txt,.docx,.csv"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!f || !confirm("Replace " + d.display_name + "?"))
+                            return;
+                          const data = new FormData();
+                          data.set("file", f);
+                          task("Replacing", () =>
+                            mutate(
+                              "/documents/" + d.document_id + "/content",
+                              "PUT",
+                              data,
+                              d.generation,
+                            ),
+                          );
+                        }}
+                      />
+                    </label>
+                    <button
+                      disabled={!!busy}
+                      onClick={() =>
+                        task("Reindexing", () =>
+                          mutate(
+                            "/documents/" + d.document_id + "/reindex",
+                            "POST",
+                            undefined,
+                            d.generation,
+                          ),
+                        )
+                      }
+                    >
+                      Re-index
+                    </button>
+                    {me?.role === "admin" && (
+                      <button
+                        disabled={!!busy}
+                        onClick={() =>
+                          confirm("Delete " + d.display_name + "?") &&
+                          task("Deleting", () =>
+                            mutate(
+                              "/documents/" + d.document_id,
+                              "DELETE",
+                              undefined,
+                              d.generation,
+                            ),
+                          )
+                        }
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                )}
               </article>
             ))}
             <button
@@ -264,6 +328,7 @@ export default function Home() {
                 </button>
               </footer>
             </form>
+            <Evaluation />
             {result && (
               <div className="answer">
                 <small>
@@ -277,6 +342,12 @@ export default function Home() {
                 {result.reason === "extractive_only" && (
                   <em>Source excerpts only. No generated conclusion.</em>
                 )}
+                <Inspection
+                  trace={result}
+                  names={
+                    new Map(docs.map((d) => [d.document_id, d.display_name]))
+                  }
+                />
                 {result.citations.map((c, i) => (
                   <article key={i}>
                     <button

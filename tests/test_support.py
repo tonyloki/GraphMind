@@ -38,3 +38,15 @@ def test_offsets():
     subject, predicate, obj, start, end = extract(text)[0]
     assert text[start:end] == "ORG-42 supplies PART-7."
     assert (subject, predicate, obj) == ("ORG-42", "supplies", "PART-7")
+
+
+def test_direct():
+    from graphmind.joins import chain_proof
+
+    q = "Where is HOLD-9 based?"
+    evidence = [
+        {"id": "one", "quote": "HOLD-9 owns ORG-42."},
+        {"id": "two", "quote": "HOLD-9 is based in London."},
+    ]
+    assert chain_proof(q, evidence) == [("HOLD-9 is based in London.", ["two"])]
+    assert chain_proof(q, evidence[:1]) == []

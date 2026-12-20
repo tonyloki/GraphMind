@@ -21,7 +21,7 @@ def split_pages(data, name):
                 sys.executable,
                 "-I",
                 os.path.join(os.path.dirname(__file__), "parser.py"),
-                "pdf" if pdf else "text",
+                name.lower().rsplit(".", 1)[-1],
             ],
             input=data,
             timeout=50,
@@ -190,5 +190,9 @@ def run(w):
 if __name__ == "__main__":
     while True:
         for workspace in workspaces():
-            run(workspace)
+            try:
+                run(workspace)
+            except Exception as error:
+                logging.error("Worker storage failure %s", type(error).__name__)
+                time.sleep(5)
         time.sleep(1)
