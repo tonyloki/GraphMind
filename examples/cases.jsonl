@@ -1,0 +1,2 @@
+{"id":"supplier-location","question":"Where is the company that supplies PART-7 based?","reference":"Chennai","required_quotes":["ORG-42 supplies PART-7.","ORG-42 is based in Chennai."]}
+{"id":"missing-supplier","question":"Where is the company that supplies PART-9 based?","reference":"","required_quotes":[]}

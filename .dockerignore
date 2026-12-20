@@ -1,0 +1,5 @@
+*
+!graphmind
+!graphmind/**
+!requirements.txt
+**/__pycache__

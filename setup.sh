@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --set=pass="$APP_PASSWORD" <<'SQL'
+CREATE ROLE gm LOGIN PASSWORD :'pass' NOSUPERUSER NOBYPASSRLS;
+GRANT USAGE,CREATE ON SCHEMA public TO gm;
+SQL
