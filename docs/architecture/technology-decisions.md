@@ -11,7 +11,7 @@ All decisions are **proposed**. References establish published techniques and do
 | [HippoRAG](https://arxiv.org/abs/2405.14831) | Personalized PageRank over an extracted graph | Consider diffusion if bounded paths miss distant evidence. Require scoped active subgraphs and reconstructable support before adoption. |
 | [IRCoT](https://arxiv.org/abs/2212.10509) | Interleaves retrieval with intermediate reasoning | Re-query on missing evidence using validated facts. Limit rounds and measure additional calls. |
 
-Select bounded assertion paths for explicit bridge questions. This limits recall on long paths but makes each hop inspectable. Revisit after measuring complete-chain recall and cost on the [evaluation suite](EVALUATION_STRATEGY.md).
+Select bounded assertion paths for explicit bridge questions. This limits recall on long paths but makes each hop inspectable. Revisit after measuring complete-chain recall and cost on the [evaluation suite](evaluation-strategy.md).
 
 ## ADR 02 · Construct a source-backed graph offline
 
@@ -41,4 +41,4 @@ Use [LangGraph workflows](https://docs.langchain.com/oss/python/langgraph/workfl
 
 Adopt Python 3.12 as the first compatibility target. Use provider ports and approved configuration profiles instead of model-specific application logic. Require real capability probes and pin successful versions before integration. A model switch can require complete re-indexing. Use [Docker Compose](https://docs.docker.com/compose/how-tos/production/) for repeatable local services. Choose production hosting only after deciding geography, availability, licensed editions and restore objectives.
 
-[Architecture](SYSTEM_ARCHITECTURE.md) · [Implementation sequence](IMPLEMENTATION_ROADMAP.md)
+[Architecture](system-architecture.md) · [Implementation sequence](implementation-roadmap.md)

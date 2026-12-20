@@ -32,4 +32,4 @@ Track oldest outbox event, active/derived count differences, stalled leases, gra
 
 ## Review packet
 
-Start with [architecture](SYSTEM_ARCHITECTURE.md) and [decisions](TECHNOLOGY_DECISIONS.md). Review [algorithms](TECHNICAL_SPECIFICATION.md), [storage](DATABASE_SCHEMA.md) and [HTTP contracts](API_SPECIFICATION.md) together. Agree on the [evaluation protocol](EVALUATION_STRATEGY.md) before tuning.
+Start with [architecture](system-architecture.md) and [decisions](technology-decisions.md). Review [algorithms](technical-specification.md), [storage](database-schema.md) and [HTTP contracts](api-specification.md) together. Agree on the [evaluation protocol](evaluation-strategy.md) before tuning.

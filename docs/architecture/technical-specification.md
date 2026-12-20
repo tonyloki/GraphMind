@@ -1,6 +1,6 @@
 # GraphMind | Processing and reasoning specification
 
-All numeric settings below are initial experiment parameters. Validate against the selected model limits and [evaluation plan](EVALUATION_STRATEGY.md). No provider, model ID or SDK version is assumed available.
+All numeric settings below are initial experiment parameters. Validate against the selected model limits and [evaluation plan](evaluation-strategy.md). No provider, model ID or SDK version is assumed available.
 
 ## Provider boundary
 
@@ -15,7 +15,7 @@ Before enabling a profile, verify package compatibility on Python 3.12, model li
 3. Tokenize for BM25 with a versioned analyzer that preserves identifiers and indexes normalized variants. Batch embeddings by token count. Stage postings and vector manifests. Validate all chunk digests. For the first vector-only deployment require just text and vector manifests. Introduce additional mandatory projections through a new profile.
 4. For graph profiles, supply an approved type and predicate schema, bounded neighboring context and span IDs to an extractor. Require typed mentions with exact quotes and offsets, directional relations, polarity, dates when explicit and supporting spans. Verify source slices, allowed domain/range, direction and qualifiers. Reject unmatched quotes, invented endpoints and unsupported relations. Distinguish successful empty output from failed extraction. Quarantine invalid records and block incomplete builds pending retry or explicit review.
 5. Resolve within W using validated external identifiers first. Otherwise block by compatible type and normalized alias, retrieve contextual embedding neighbors and score pairs using local context and distinguishing attributes. Reject incompatible identifiers. Auto-link only above a calibrated threshold and runner-up margin. Until calibrated, auto-link only verified IDs. Leave ambiguous mentions unresolved and searchable as text. Never equate names alone. Record decision inputs by evidence ID and resolver revision. No irreversible union. Correct a merge by rebuilding affected mentions and edges and switching affected builds together. Keep source-specific aliases, avoid dependencies on deleted descriptive text by requiring independently supported identity keys for durable shared links. Recheck dependent links on withdrawal and suppress any with missing support.
-6. Write canonical records and projection tasks transactionally. Batch upsert with deterministic IDs, read back expected scoped IDs and metadata, verify manifest completeness and publish according to [database invariants](DATABASE_SCHEMA.md). Do not publish partial graph builds.
+6. Write canonical records and projection tasks transactionally. Batch upsert with deterministic IDs, read back expected scoped IDs and metadata, verify manifest completeness and publish according to [database invariants](database-schema.md). Do not publish partial graph builds.
 
 ## Retrieval and adaptive control
 

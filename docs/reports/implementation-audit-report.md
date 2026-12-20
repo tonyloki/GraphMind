@@ -6,7 +6,7 @@ Reviewed 20 December 2026. Starting commit 55866f30c6aced05cebee2d61600f5b7a1e6d
 
 ## Scoring
 
-Each requested subsystem contributes ten points. Scores of 1–3 indicate isolated components, 4–6 indicate substantial gaps in a working path, 7–8 indicate connected paths with material validation or breadth gaps, and 9–10 require close coverage of the requested behavior. The [matrix](FEATURE_COMPLETION_MATRIX.md) explains the test scope and missing work per feature.
+Each requested subsystem contributes ten points. Scores of 1–3 indicate isolated components, 4–6 indicate substantial gaps in a working path, 7–8 indicate connected paths with material validation or breadth gaps, and 9–10 require close coverage of the requested behavior. The [matrix](feature-completion-matrix.md) explains the test scope and missing work per feature.
 
 | Subsystem | Points | Main reason for deduction |
 |---|---:|---|
@@ -48,4 +48,4 @@ Each requested subsystem contributes ten points. Scores of 1–3 indicate isolat
 
 The fixture contains four passages and retrieval can include eight. It cannot establish graph superiority. The local language-model test used one synthetic positive example and the same weights for both roles. Full Compose and production recovery were not tested. Training, production load, network sandboxing, managed identity and broad semantic verification are outside the demonstrated evidence.
 
-See [test records](TEST_AND_VERIFICATION_REPORT.md), [configuration](ENVIRONMENT_CONFIGURATION_GUIDE.md) and [ordered acceptance gates](REMAINING_WORK.md).
+See [test records](test-and-verification-report.md), [configuration](../guides/environment-configuration-guide.md) and [ordered acceptance gates](remaining-work.md).

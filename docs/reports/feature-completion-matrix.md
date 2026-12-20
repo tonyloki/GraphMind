@@ -1,6 +1,6 @@
 # Feature completion matrix
 
-Scope is the audited working tree. Filenames without a directory refer to graphmind/. Evidence codes link to the [verification report](TEST_AND_VERIFICATION_REPORT.md). A fully verified row refers only to the behavior named in that row.
+Scope is the audited working tree. Filenames without a directory refer to graphmind/. Evidence codes link to the [verification report](test-and-verification-report.md). A fully verified row refers only to the behavior named in that row.
 
 | Feature | Status | Source files | Test evidence | Remaining work |
 |---|---|---|---|---|

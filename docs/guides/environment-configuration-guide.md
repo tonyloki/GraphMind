@@ -1,6 +1,6 @@
 # GraphMind configuration guide
 
-The committed [.env.example](.env.example) is a field reference. **Do not copy the blank credentials.** Run `python configure.py` once in the project root. If .env exists, the exclusive create fails instead of replacing existing credentials. See [local launch steps](README.md).
+The committed [.env.example](../../.env.example) is a field reference. **Do not copy the blank credentials.** Run `python configure.py` once in the project root. If .env exists, the exclusive create fails instead of replacing existing credentials. See [local launch steps](../../README.md).
 
 ## Settings actually consumed
 
@@ -34,4 +34,4 @@ The committed [.env.example](.env.example) is a field reference. **Do not copy t
 
 .gitignore excludes .env variants except .env.example, caches, PEMs, local database files, data and logs. Ignore rules do not protect tracked files, force-added files, other credential formats, terminal transcripts or credentials pasted into documentation. Keep generated tokens out of command history, screenshots and client builds. Avoid publishing expanded Compose config. Rotate any accidentally committed secret.
 
-The original setup covered local launch but lacked the added format and browser test packages. Install requirements-test.txt for the full tests and Chrome for tests.browser. A successful build against an existing cache does not certify a pristine host or a Compose deployment. Check [test evidence](TEST_AND_VERIFICATION_REPORT.md) before deployment.
+The original setup covered local launch but lacked the added format and browser test packages. Install requirements-test.txt for the full tests and Chrome for tests.browser. A successful build against an existing cache does not certify a pristine host or a Compose deployment. Check [test evidence](../reports/test-and-verification-report.md) before deployment.

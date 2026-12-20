@@ -82,8 +82,8 @@ Use Compose for reproducible development and single-host integration with persis
 
 ## Review map
 
-- [Research and decisions](TECHNOLOGY_DECISIONS.md) explains why to test graph expansion.
-- [Algorithms and recovery](TECHNICAL_SPECIFICATION.md) defines pipeline behavior.
-- [Data contracts](DATABASE_SCHEMA.md) and [HTTP contracts](API_SPECIFICATION.md) define boundaries.
-- [Evaluation](EVALUATION_STRATEGY.md) defines how to decide whether extra complexity helps.
-- [Delivery gates](IMPLEMENTATION_ROADMAP.md) lists outstanding decisions and the proposed sequence.
+- [Research and decisions](technology-decisions.md) explains why to test graph expansion.
+- [Algorithms and recovery](technical-specification.md) defines pipeline behavior.
+- [Data contracts](database-schema.md) and [HTTP contracts](api-specification.md) define boundaries.
+- [Evaluation](evaluation-strategy.md) defines how to decide whether extra complexity helps.
+- [Delivery gates](implementation-roadmap.md) lists outstanding decisions and the proposed sequence.

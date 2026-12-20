@@ -32,11 +32,11 @@ The four one-sentence files in examples/ supply one direct question, one two-hop
 
 Before the direct lookup fix, only one of three quotes matched the direct question's label in every mode. Graph and adaptive ranked the correct source third. After the fix, all modes ranked it first and cited it alone. The post-fix run had 24/24 valid citation round trips compared with 32/32 before. Exact hash validity alone missed the irrelevant evidence. Undefined denominators were excluded. The latency column excludes subsequent excerpt validation, with warmed models, a fixed mode order and no concurrent load. All benchmark answers used local rules or abstention. Unknown chat cost stays null.
 
-[Before fix](verification/before-direct-fix.jsonl) · [After fix](verification/benchmark.jsonl) · [Fixture](examples/benchmark.jsonl)
+[Before fix](benchmarks/before-direct-fix.jsonl) · [After fix](benchmarks/benchmark.jsonl) · [Fixture](../../examples/benchmark.jsonl)
 
 ## Reproduction
 
-1. Follow [configuration](ENVIRONMENT_CONFIGURATION_GUIDE.md). Install requirements-test.txt. Run pytest from the repository root. Run npm ci and npm run build from web/.
+1. Follow [configuration](../guides/environment-configuration-guide.md). Install requirements-test.txt. Run pytest from the repository root. Run npm ci and npm run build from web/.
 2. For N provide two **empty disposable** workspaces, a non-superuser PostgreSQL URL, Neo4j URI and credentials, Qdrant server URL and signing secret. Export settings to the process. Run `python -m tests.servers`. Do not use production databases. The test initializes policies and issues grants.
 3. For B keep those native services available, install Chrome and ensure ports 8000 and 13792 are free. Use the web build targeting loopback. Create .cache if missing. Run `python -m tests.browser`. It writes .cache/results.jsonl. Use only an empty disposable workspace and disable external providers.
 4. For P use a compatible endpoint with CHAT_URL, GENERATE_MODEL and VERIFY_MODEL set. Enable CHAT_SCHEMA only when supported. Run `python -m tests.provider`. For E upload the four example texts before running the evaluator separately. Use explicitly approved data for external judges.
