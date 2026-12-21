@@ -1,11 +1,11 @@
-# Portfolio quality audit
+# Engineering assessment
 
-## Delivered
+## Verified capabilities
 
 - Native comparison using the same passages, embeddings and answer policy in all arms. The [benchmark report](benchmark-comparison.md) links every score to raw records and configuration. The [analysis](evaluation-report.md) includes a natural-language failure alongside a controlled success.
 - [Graph construction](../docs/graph-construction.md) follows a source sentence through parsing, offsets, mention resolution, assertion storage and publication. [Architecture](../ARCHITECTURE.md) lists the HTTP contract.
 - The shared launcher generates credentials once, checks dependencies and ports, and probes storage. Repeat initialization skips matching row policies. The dashboard accepts hybrid results. Six [real Chrome captures](../docs/images/) cover the workspace, answer, evidence, dashboard and withdrawal.
-- [Current guides](../docs/README.md) and [historical evidence](../docs/archive/index.md) are separated. The branch is based on the previous advanced implementation. The default branch was preserved.
+- [Current guides](../docs/README.md) and [historical evidence](../docs/archive/index.md) are separated.
 
 ## Unresolved issues
 
@@ -20,4 +20,4 @@
 | Privacy and operations | Shared quotas, parser sandboxing, secure ingress, key management and third-party security assessment remain deployment work. Benchmark imports retain only summaries. Raw fixtures stay on disk |
 | UI | Desktop Chrome and a narrow viewport passed. Screen readers, keyboard-only operation and physical phones still need coverage |
 
-See [test evidence](test-and-verification-report.md) and [release gates](release-gates.md). This branch is suitable for a controlled demonstration. No production certification is implied.
+See [Verification report](test-and-verification-report.md) and [release gates](release-gates.md). Use GraphMind in a controlled environment pending production validation.

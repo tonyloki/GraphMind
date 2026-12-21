@@ -1,6 +1,6 @@
 # Implementation audit
 
-The [portfolio audit](portfolio-quality-audit.md) covers the new native comparisons, health checks, startup workflow and screenshot capture. The earlier application upgrade is summarized below.
+The [Engineering assessment](engineering-assessment.md) covers native benchmarks, health checks, startup and interface verification. This audit describes the implementation and its limitations.
 
 Branch `feature/graphmind-advanced-completion` extends the reorganized 6412c13 tree. The [earlier audit](../docs/archive/reports/implementation-audit-report.md) describes the baseline. The live codebase retained FastAPI, Next.js, LangGraph, PostgreSQL, Qdrant, Neo4j and Sentence Transformers.
 

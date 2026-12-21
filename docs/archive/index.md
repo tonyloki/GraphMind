@@ -22,7 +22,7 @@ Start here to see what the application currently supports and which integrations
 | Report | What it covers |
 |---|---|
 | [Implementation audit](../../reports/implementation-audit.md) | Findings, changes, and release assessment |
-| [Feature matrix](../../reports/features.md) | Status, source files, test evidence, and gaps for each feature |
+| [Feature matrix](../../reports/features.md) | Status, source files, verification results, and gaps for each feature |
 | [Test and verification report](reports/TEST_AND_VERIFICATION_REPORT.md) | Execution environments, measured results, limitations, and reproduction steps |
 | [Remaining work](../../reports/release-gates.md) | Priorities and acceptance criteria for the next release |
 
