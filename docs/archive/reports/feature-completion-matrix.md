@@ -2,7 +2,7 @@
 
 Scope is the audited working tree. Filenames without a directory refer to graphmind/. Evidence codes link to the [verification report](test-and-verification-report.md). A fully verified row refers only to the behavior named in that row.
 
-| Feature | Status | Source files | Test evidence | Remaining work |
+| Feature | Status | Source files | Verification report | Remaining work |
 |---|---|---|---|---|
 | TXT upload and processing | Fully implemented and verified | api.py, parser.py, worker.py | U, N, B | Maintain regression fixtures |
 | Digital PDF, DOCX and CSV | Implemented but partially verified | parser.py, worker.py | U generated two-page PDF, body and table, quoted CSV | Complex layouts, malformed archives, CSV dialects, OCR |

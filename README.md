@@ -2,7 +2,7 @@
 
 **Trace a multi-hop answer back to the documents that support it.**
 
-[Setup](docs/setup.md) · [Architecture](ARCHITECTURE.md) · [Live demo script](docs/demo.md) · [Benchmark results](reports/benchmark-comparison.md) · [Test evidence](reports/test-and-verification-report.md)
+[Setup](docs/setup.md) · [Architecture](ARCHITECTURE.md) · [Live demo script](docs/demo.md) · [Benchmark results](reports/benchmark-comparison.md) · [Verification report](reports/test-and-verification-report.md)
 
 A search for a part's supplier can find the supplier's office and still miss the owner's headquarters. GraphMind combines passage retrieval with a graph of source-backed relationships. It shows the evidence for each step and can abstain when a required document disappears.
 
@@ -74,4 +74,4 @@ On HotpotQA the best context recall reached 95%, yet no mode produced a correct 
 
 ## Limits and next steps
 
-Current development priorities are broader relation extraction, calibrated identity review and independently judged answer quality on a new split. The implementation needs deployment, access-control and recovery testing at scale before handling sensitive production data. See the [portfolio audit](reports/portfolio-quality-audit.md), [release gates](reports/release-gates.md) and [contributing guide](CONTRIBUTING.md).
+Current development priorities are broader relation extraction, calibrated identity review and independently judged answer quality on a new split. The implementation needs deployment, access-control and recovery testing at scale before handling sensitive production data. See the [Engineering assessment](reports/engineering-assessment.md), [release gates](reports/release-gates.md) and [contributing guide](CONTRIBUTING.md).
