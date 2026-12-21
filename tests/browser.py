@@ -58,6 +58,14 @@ def smoke():
             browser = pw.chromium.launch(channel="chrome", headless=True)
             page = browser.new_page()
             page.set_default_timeout(90000)
+
+            def capture(name, locator):
+                if os.getenv("CAPTURE_DEMO") == "1":
+                    dest = Path("docs/images")
+                    dest.mkdir(parents=True, exist_ok=True)
+                    locator.screenshot(path=str(dest / (name + ".png")))
+
+            page.set_viewport_size({"width": 1440, "height": 1000})
             page.goto("http://127.0.0.1:13792")
             page.get_by_label("Workspace ID").fill(w)
             page.get_by_label("Access token").fill(token)
@@ -74,10 +82,19 @@ def smoke():
             expect(page.locator(".answer>p")).to_contain_text(
                 "Bengaluru", timeout=90000
             )
+            capture("workspace", page.locator("main"))
+            capture("answer", page.locator(".answer"))
             page.get_by_text("Inspect retrieval").click()
+            capture(
+                "retrieval",
+                page.locator(".answer details")
+                .filter(has_text="Inspect retrieval")
+                .first,
+            )
             assert page.locator(".edges button").count() >= 3
             page.locator(".answer article button").first.click()
             expect(page.locator(".answer article blockquote").first).to_be_visible()
+            capture("citation", page.locator(".answer article").first)
             print(
                 "Browser upload, adaptive answer, relationships and source opened",
                 flush=True,
@@ -104,16 +121,31 @@ def smoke():
             ).to_have_count(4)
             page.get_by_text("Compare saved benchmarks (0)").click()
             page.locator("input[accept='.json']").set_input_files(
-                "benchmarks/results/test/summary.json"
+                "benchmarks/results/native-hotpot50/summary.json"
             )
-            page.get_by_text("150 questions", exact=False).first.click(timeout=15000)
-            expect(page.locator("table").last).to_contain_text("graph_raw")
+            page.get_by_text("50 questions", exact=False).first.click(timeout=15000)
+            expect(page.locator("table").last).to_contain_text("hybrid")
+            capture("dashboard", page.locator("table").last)
             page.set_viewport_size({"width": 390, "height": 844})
             assert page.evaluate(
                 "document.documentElement.scrollWidth <= window.innerWidth"
             )
             page.on("dialog", lambda d: d.accept())
-            for n in reversed(range(4)):
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            page.locator("aside article").filter(has_text="ownership.txt").get_by_role(
+                "button", name="Delete", exact=True
+            ).click()
+            expect(page.locator("aside article")).to_have_count(3, timeout=30000)
+            page.get_by_label("Question").fill(
+                "Where is the owner of the supplier of PART-7 based?"
+            )
+            page.locator("section form button").click()
+            expect(page.locator(".answer>p")).to_contain_text(
+                "Insufficient evidence", timeout=90000
+            )
+            capture("abstention", page.locator(".answer"))
+            print("Missing ownership bridge abstention verified", flush=True)
+            for n in reversed(range(3)):
                 page.locator("aside").get_by_role(
                     "button", name="Delete", exact=True
                 ).first.click()

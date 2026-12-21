@@ -36,4 +36,4 @@ The real server test removed one active projection build and checked counts befo
 
 ## G - Final audit
 
-The final regression run passed all 24 tests. The audit distinguishes the local analytical benchmark, native integration, browser and model checks. See [verification](TEST_AND_VERIFICATION_REPORT.md), [matrix](FEATURE_COMPLETION_MATRIX.md) and [open gates](REMAINING_WORK.md). No production certification is implied.
+The final regression run passed all 24 tests. The audit distinguishes the local analytical benchmark, native integration, browser and model checks. See [verification](TEST_AND_VERIFICATION_REPORT.md), [matrix](../../../reports/features.md) and [open gates](../../../reports/release-gates.md). No production certification is implied.

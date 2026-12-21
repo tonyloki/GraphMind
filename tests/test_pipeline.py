@@ -414,3 +414,11 @@ def test_plural_followups():
             r["plan"],
         )
         assert len(r["citations"]) == len(ids)
+
+
+def test_readiness():
+
+    init()
+    c = TestClient(app)
+    assert c.get("/health/live").json() == {"status": "alive"}
+    assert c.get("/health/ready").json() == {"status": "ready"}

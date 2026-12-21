@@ -46,12 +46,20 @@ services:
     volumes: ["qdrant:/qdrant/storage"]
   init:
     <<: *service
-    command: ["python","-m","graphmind.db"]
+    command: ["python","-m","graphmind.health","--init"]
     depends_on:
       postgres: {condition: service_healthy}
+      neo4j: {condition: service_started}
+      qdrant: {condition: service_started}
   api:
     <<: *service
     ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=5)"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+      start_period: 30s
     depends_on:
       init: {condition: service_completed_successfully}
       neo4j: {condition: service_started}
@@ -60,11 +68,17 @@ services:
     <<: *service
     command: ["python","-m","graphmind.worker"]
     restart: on-failure
-    depends_on: [api]
+    depends_on:
+      api: {condition: service_healthy}
   web:
     build: ./web
     ports: ["127.0.0.1:3000:3000"]
-    depends_on: [api]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      retries: 12
+    depends_on:
+      api: {condition: service_healthy}
 volumes:
   pg:
   models:

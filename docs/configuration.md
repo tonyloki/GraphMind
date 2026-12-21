@@ -1,6 +1,6 @@
 # GraphMind configuration guide
 
-The committed [.env.example](../../.env.example) is a field reference. **Do not copy the blank credentials.** Run `python configure.py` once in the project root. If .env exists, the exclusive create fails instead of replacing existing credentials. See [local launch steps](../../README.md).
+The committed [.env.example](../.env.example) is a field reference. **Do not copy the blank credentials.** Run `python configure.py` once in the project root. If .env exists, the launcher reuses it without changing credentials. See [local launch steps](../README.md).
 
 ## Settings actually consumed
 
@@ -35,7 +35,7 @@ The committed [.env.example](../../.env.example) is a field reference. **Do not 
 
 ## Loading and operating boundaries
 
-- The backend reads process environment at import and runtime. Direct Python commands do not read .env automatically. The PowerShell launcher reads simple unquoted uppercase assignments, now including digits such as the 4 in NEO4J. No variable substitution or shell evaluation. The web action returns before loading root .env. Set API_INTERNAL in its process before launch.
+- The backend reads process environment at import and runtime. Direct Python commands do not read .env automatically. The cross-platform launcher and its PowerShell wrapper read simple unquoted assignments. Exported settings take precedence. No variable substitution or shell evaluation. The web action returns before loading root .env. Set API_INTERNAL in its process before launch.
 - Compose interpolates root .env and passes only named settings. It builds service addresses internally. Per-role URLs, keys, pricing, QDRANT_KEY, custom Neo4j user and evaluator credentials need explicit service overrides if used. No Redis configuration exists.
 - Without external API keys, public embeddings, cross-encoding, indexing, rule extraction, bounded graph expansion, schema-aware reasoning, excerpts, citations, the browser and custom metrics work. First downloads need network access. Chat-based extensions require an actual compatible service. Authorization tokens are local credentials regardless of model choice.
 - On any embedding or extraction profile change, re-index each active document. The graph schema changed to add directed assertion endpoints. This release uses profile v3. A workspace with incompatible active builds fails queries until the rebuild completes. Changing only the server destination also requires repopulating that store.
@@ -44,4 +44,4 @@ The committed [.env.example](../../.env.example) is a field reference. **Do not 
 
 .gitignore excludes .env variants except .env.example, caches, PEMs, local database files, data and logs. Ignore rules do not protect tracked files, force-added files, other credential formats, terminal transcripts or credentials pasted into documentation. Keep generated tokens out of command history, screenshots and client builds. Avoid publishing expanded Compose config. Rotate any accidentally committed secret.
 
-The original setup covered local launch but lacked the added format and browser test packages. Install requirements-test.txt for the full tests and Chrome for tests.browser. A successful build against an existing cache does not certify a pristine host or a Compose deployment. Check [test evidence](../reports/TEST_AND_VERIFICATION_REPORT.md) before deployment.
+The original setup covered local launch but lacked the added format and browser test packages. Install requirements-test.txt for the full tests and Chrome for tests.browser. A successful build against an existing cache does not certify a pristine host or a Compose deployment. Check [test evidence](../reports/test-and-verification-report.md) before deployment.

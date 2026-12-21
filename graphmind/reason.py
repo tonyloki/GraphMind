@@ -470,7 +470,7 @@ def generate(st):
             for path in st["evidence_paths"]
             if all(e["chunk_id"] in st["ranked"] for e in path)
         ],
-        summary=f"Checked {len(st['ranked'])} passages and found {len(st['evidence_paths'])} complete evidence paths.",
+        summary=f"Passages checked: {len(st['ranked'])} / Complete evidence paths: {len(st['evidence_paths'])}",
         requested_mode=st["mode"],
         executed_mode=("graph" if st["depth"] else "hybrid")
         if st["mode"] == "adaptive"

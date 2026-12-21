@@ -27,6 +27,8 @@ type Result = Trace & {
     confidence: string;
   }[];
   evidence_paths: {
+    direction: number;
+    document_id: string;
     predicate: string;
     subject: string;
     object: string;
@@ -465,19 +467,53 @@ export default function Home() {
                   {result.answer ||
                     "Insufficient evidence in the active documents."}
                 </p>
-                <div>{result.summary}</div>
-                <div>Resolved question - {result.resolved_question}</div>
-                {result.verification?.map((v, i) => (
-                  <div key={i}>
-                    Claim {v.claim_id || "-"} / {v.status} / {v.confidence}
+                <div className="reason-summary">{result.summary}</div>
+                {result.resolved_question && (
+                  <div className="resolved">
+                    Question used for retrieval &middot;{" "}
+                    {result.resolved_question}
                   </div>
-                ))}
-                {result.evidence_paths?.map((p, i) => (
-                  <details key={i}>
-                    <summary>Evidence path {i + 1}</summary>
-                    {p.map((e, j) => (
-                      <blockquote key={j}>{e.quote}</blockquote>
-                    ))}
+                )}
+                <div className="checks">
+                  {result.verification?.map((v, i) => (
+                    <span key={i} data-ok={v.status === "SUPPORTED"}>
+                      {v.claim_id && "Claim " + v.claim_id + " / "}
+                      {v.status
+                        .replaceAll("_", " ")
+                        .toLowerCase()} &middot;{" "}
+                      {v.confidence.replaceAll("_", " ")}
+                    </span>
+                  ))}
+                </div>
+                {result.evidence_paths?.map((path, i) => (
+                  <details className="path" key={i} open={i === 0}>
+                    <summary>
+                      Evidence path {i + 1} &middot; {path.length}{" "}
+                      {path.length === 1 ? "link" : "links"}
+                    </summary>
+                    <ol>
+                      {path.map((edge, j) => (
+                        <li key={j}>
+                          <span className="step">{j + 1}</span>
+                          <b>
+                            {edge.direction === 1 ? edge.subject : edge.object}
+                          </b>
+                          <span className="relation">
+                            {edge.direction === 1 ? "" : "\u2190 "}
+                            {edge.predicate}
+                            {edge.direction === 1 ? " \u2192" : ""}
+                          </span>
+                          <b>
+                            {edge.direction === 1 ? edge.object : edge.subject}
+                          </b>
+                          <span className="file">
+                            {docs.find(
+                              (d) => d.document_id === edge.document_id,
+                            )?.display_name || "Source"}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
                   </details>
                 ))}
                 {result.reason === "extractive_only" && (

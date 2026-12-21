@@ -2,9 +2,9 @@
 
 ## Scope
 
-The [held-out run](../../benchmarks/results/test/summary.json) compared 150 questions across five strategies. Its 750 unique case and mode pairs produced zero execution errors. The [development run](../../benchmarks/results/dev/summary.json) covered 18 separate questions and 90 executions. Both summary files were recomputed from the raw rows and checked for equality.
+The [held-out run](../../../benchmarks/results/test/summary.json) compared 150 questions across five strategies. Its 750 unique case and mode pairs produced zero execution errors. The [development run](../../../benchmarks/results/dev/summary.json) covered 18 separate questions and 90 executions. Both summary files were recomputed from the raw rows and checked for equality.
 
-The [questions](../../benchmarks/test-questions.jsonl) contain 30 single-hop, 60 two-hop, 40 three-hop, 10 conflicting and 10 missing cases. There are 140 synthetic one-sentence documents. A separate SQL checker re-parses statements to verify labels, evidence IDs and reference paths without the application's answer generator. Human adjudication remains open. Different splits share grammar and entity conventions.
+The [questions](../../../benchmarks/test-questions.jsonl) contain 30 single-hop, 60 two-hop, 40 three-hop, 10 conflicting and 10 missing cases. There are 140 synthetic one-sentence documents. A separate SQL checker re-parses statements to verify labels, evidence IDs and reference paths without the application's answer generator. Human adjudication remains open. Different splits share grammar and entity conventions.
 
 ## Held-out results
 
@@ -40,11 +40,11 @@ P50 and P95 are wall-clock seconds per query including cold starts. Wilson inter
 
 All arms use the same structured answer composer and verification on retrieved candidates. Vector retrieves by dense score alone. Fusion adds lexical ranking. Graph_raw adds graph candidates and promotes complete paths. Graph adds a cross-encoder. Adaptive adds decomposition and bridge searches. Each exposes at most ten final chunks. Graph modes can inspect more candidates. Models run locally with SQLite, exact vectors and in-process graph lookup. The benchmark imports fixture chunks directly. Ingestion, network delays, external graph stores and LLM accuracy are outside this measurement.
 
-In test-2, fusion returned the ownership assertion for FIRM-205 and missed its funder in the first ten passages. It abstained with recall@10 of 0.5. See the [raw rows](../../benchmarks/results/test/raw.jsonl) and the failure lists in the summary. Graph search recovered both links. All graph arms saturated this controlled task. Reranking and adaptive retrieval increased median time without improving accuracy here. Repeated syntax, explicit IDs, simple qualifiers and exact predicate matching make this a narrow test of linkage. No open-domain or historical engine improvement can be inferred. This run preceded the additional conversation and configured generator fixes.
+In test-2, fusion returned the ownership assertion for FIRM-205 and missed its funder in the first ten passages. It abstained with recall@10 of 0.5. See the [raw rows](../../../benchmarks/results/test/raw.jsonl) and the failure lists in the summary. Graph search recovered both links. All graph arms saturated this controlled task. Reranking and adaptive retrieval increased median time without improving accuracy here. Repeated syntax, explicit IDs, simple qualifiers and exact predicate matching make this a narrow test of linkage. No open-domain or historical engine improvement can be inferred. This run preceded the additional conversation and configured generator fixes.
 
 ## Ragas coverage
 
-Ragas 0.4.4 scored one saved development vector response, dev-1, with a local Qwen2.5-0.5B-Instruct Q4_K_M judge served by llama.cpp as local and MiniLM embeddings. [Initial output](../../benchmarks/results/dev/ragas.jsonl) retains the context recall validation failure. Constraining classification output and allowing more response tokens yielded [a successful retry](../../benchmarks/results/dev/ragas-context_recall.jsonl).
+Ragas 0.4.4 scored one saved development vector response, dev-1, with a local Qwen2.5-0.5B-Instruct Q4_K_M judge served by llama.cpp as local and MiniLM embeddings. [Initial output](../../../benchmarks/results/dev/ragas.jsonl) retains the context recall validation failure. Constraining classification output and allowing more response tokens yielded [a successful retry](../../../benchmarks/results/dev/ragas-context_recall.jsonl).
 
 | Metric | Reference needed | One observation |
 |---|---|---:|

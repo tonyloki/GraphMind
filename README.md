@@ -1,65 +1,77 @@
 # GraphMind
 
-GraphMind answers questions across private document collections and links each claim to its source passages. It combines vector search, BM25, knowledge graph traversal, and cross-encoder reranking in a bounded LangGraph workflow.
+**Trace a multi-hop answer back to the documents that support it.**
 
-[Documentation](docs/README.md) · [Configuration](docs/guides/ENVIRONMENT_CONFIGURATION_GUIDE.md) · [Test results](docs/reports/TEST_AND_VERIFICATION_REPORT.md) · [Roadmap](docs/reports/REMAINING_WORK.md)
+[Setup](docs/setup.md) · [Architecture](ARCHITECTURE.md) · [Live demo script](docs/demo.md) · [Benchmark results](reports/benchmark-comparison.md) · [Test evidence](reports/test-and-verification-report.md)
 
-## Follow a question across three documents
+A search for a part's supplier can find the supplier's office and still miss the owner's headquarters. GraphMind combines passage retrieval with a graph of source-backed relationships. It shows the evidence for each step and can abstain when a required document disappears.
+
+## Follow the evidence
 
 > Where is the owner of the supplier of PART-7 based?
 
+Three files establish the path from PART-7 to ORG-42, HOLD-9 and Bengaluru. A fourth mentions Chennai, the supplier's location. Delete [ownership.txt](examples/ownership.txt) and repeat the question to see [the missing-link result](docs/images/abstention.png).
+
+![Real GraphMind answer with three directed links, verification results and source citations](docs/images/answer.png)
+
+[Document library](docs/images/workspace.png) · [Retrieval inspection](docs/images/retrieval.png) · [Source preview](docs/images/citation.png) · [Evaluation dashboard](docs/images/dashboard.png)
+
+## How it works
+
 ```mermaid
 flowchart LR
-    P["PART-7"] -->|supplied by| S["ORG-42"]
-    S -->|owned by| H["HOLD-9"]
-    H -->|based in| C["Bengaluru"]
+    D[PDF, DOCX, TXT, CSV] --> W[Worker]
+    W --> S[(PostgreSQL and BM25)]
+    W --> V[(Qdrant)]
+    W --> G[(Neo4j)]
+    UI[Next.js] --> A[FastAPI]
+    A --> R[LangGraph retrieval]
+    S --> R
+    V --> R
+    G --> R
+    R --> C[Rank and verify claims]
+    C --> UI
 ```
 
-The answer is **Bengaluru**. [Parts](examples/parts.txt) identifies the supplier, [ownership](examples/ownership.txt) connects it to the parent company, and [headquarters](examples/headquarters.txt) gives the parent's location. The [office record](examples/offices.txt) lists Chennai for the supplier itself. That distinction is why the middle link matters.
+- **Indexing** preserves document revisions, chunk locations and quoted spans. Rules extract explicit facts. Optional provider calls can propose more. Ambiguous names go to review. [Graph construction](docs/graph-construction.md)
+- **Retrieval** combines Sentence Transformers, BM25, bounded graph expansion and cross-encoder reranking. The same answer policy checks source evidence in each mode. [Retrieval details](docs/retrieval.md)
+- **Workspace** conversations persist by owner. Deleting evidence invalidates dependent histories. Administrators can review identities and import benchmark summaries. [Security](docs/security.md)
 
-## Quick start on Windows
+## Run locally
 
-Install Python 3.12, uv, Node.js 22, and npm. Run these commands in PowerShell from the repository root.
+Use Python 3.12, uv, Node.js 22 and npm. [The setup guide](docs/setup.md) covers Windows PowerShell, macOS, Linux and Docker Compose. The local profile uses SQLite and in-process indexes. Public model weights download on first use.
 
 ```powershell
 uv venv --python 3.12
 uv pip install torch --index-url https://download.pytorch.org/whl/cpu
 uv pip install -r requirements.txt
-Push-Location web
-npm.cmd ci
-Pop-Location
+npm.cmd --prefix web ci
 .\local.ps1 init
 ```
 
-Run each command in a separate terminal.
+Start `.\local.ps1 api`, `.\local.ps1 worker` and `.\local.ps1 web` in separate terminals. Run `.\local.ps1 token`, connect at [localhost:3000](http://127.0.0.1:3000) and upload the four [example documents](examples/).
 
-| Process | Command |
-|---|---|
-| FastAPI | `.\local.ps1 api` |
-| Ingestion worker | `.\local.ps1 worker` |
-| Next.js | `.\local.ps1 web` |
+For a Docker host, the startup command is `python manage.py compose`. The full Compose stack remains unverified. Native PostgreSQL, Neo4j and Qdrant were exercised separately.
 
-Run `.\local.ps1 token` in another terminal. Open [GraphMind](http://127.0.0.1:3000) and enter the workspace ID and token. Keep the generated `.env` and token private.
+## What the benchmark shows
 
-Upload the four text files in [examples](examples/), select **Graph**, and ask the question above. Open the citations to inspect each step. Delete `ownership.txt` and ask again. GraphMind should abstain because it can no longer establish who owns the supplier.
+The three modes share the same corpus per suite and run without a chat model. The [50-question HotpotQA subset](benchmarks/hotpot50/NOTICE.md) tests natural-language evidence. The controlled suite contains 100 multi-hop questions with explicit identifiers and 20 negative cases.
 
-The local demo downloads public models on first use and needs no hosted model key. It uses SQLite, exact vector search, and in-process graph traversal. See the [running guide](docs/guides/running-graphmind.md) for PostgreSQL, Neo4j, Qdrant, optional language models, and evaluation.
+<!-- results -->
+| Metric | Dense | Hybrid | GraphMind |
+|---|---:|---:|---:|
+| HotpotQA context recall @ 10 | 87.0% | 95.0% | 95.0% |
+| HotpotQA answer accuracy | 0.0% | 0.0% | 0.0% |
+| Controlled multi-hop accuracy | 1.0% | 0.0% | 100.0% |
+| Controlled correct abstention | 100.0% | 100.0% | 100.0% |
+<!-- /results -->
 
-## Advanced workspace
+![Answer accuracy and context recall at ten in two separate native benchmarks](reports/comparison.svg)
 
-Open a conversation and ask **Who supplies PART-7?** followed by **Where is the owner of it based?**. Inspect the resolved question, verification results and citations. Administrators can review identity candidates and import [summary.json](benchmarks/results/test/summary.json) under Compare saved benchmarks.
+On HotpotQA the best context recall reached 95%, yet no mode produced a correct final answer. The default extractor missed the bridges needed to turn those passages into proofs. Structural faithfulness checks quotes and paths, so a faithful excerpt can still leave the question unanswered.
 
-The [evaluation report](docs/reports/EVALUATION_REPORT.md) covers 150 controlled questions, five retrieval configurations and a one-row Ragas smoke test. The [architecture and API](docs/ARCHITECTURE.md), [deployment guide](docs/guides/DEPLOYMENT_GUIDE.md) and [security review](SECURITY.md) describe the operating limits. Re-index older workspaces after upgrading to extraction profile v3.
+[Methodology](docs/evaluation.md) · [Interpretation](reports/evaluation-report.md) · [Raw results](benchmarks/results/) · [Uncertainty and latency](reports/benchmark-comparison.md)
 
-## Repository layout
+## Limits and next steps
 
-| Directory | Contents |
-|---|---|
-| [graphmind/](graphmind/) | Python API, worker, storage adapters, retrieval, reasoning, and evaluation |
-| [web/](web/) | Next.js and TypeScript workspace |
-| [benchmarks/](benchmarks/) | Synthetic splits, independent label checks, scoring tools and raw results |
-| [examples/](examples/) | Sample documents and labeled questions |
-| [tests/](tests/) | Regression, server, browser, and provider checks |
-| [docs/](docs/) | Setup guides, architecture proposals, audit reports, and benchmark records |
-
-**Deployment status** — The native database integrations have been exercised with a small synthetic corpus. Full Docker Compose deployment, large-scale recovery, and production-scale quality remain [open work](docs/reports/REMAINING_WORK.md). Use controlled test data while evaluating the system.
+Current development priorities are broader relation extraction, calibrated identity review and independently judged answer quality on a new split. The implementation needs deployment, access-control and recovery testing at scale before handling sensitive production data. See the [portfolio audit](reports/portfolio-quality-audit.md), [release gates](reports/release-gates.md) and [contributing guide](CONTRIBUTING.md).

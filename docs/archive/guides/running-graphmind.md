@@ -1,6 +1,6 @@
 # Running GraphMind
 
-[Documentation](../README.md) / [Configuration](ENVIRONMENT_CONFIGURATION_GUIDE.md)
+[Documentation](../index.md) / [Configuration](../../configuration.md)
 
 ## Windows quick start
 
@@ -26,13 +26,13 @@ Start each process in its own terminal in this folder.
 
 Run `.\local.ps1 token` in another terminal. Paste the workspace UUID and one-hour token into [the web app](http://127.0.0.1:3000). Keep tokens and the generated .env private. The client stores credentials in component memory. The [API explorer](http://127.0.0.1:8000/docs) exposes the implemented request schema.
 
-Use [the configuration guide](ENVIRONMENT_CONFIGURATION_GUIDE.md) for optional provider settings. Existing v1 and v2 workspaces must re-index after the graph profile change.
+Use [the configuration guide](../../configuration.md) for optional provider settings. Existing v1 and v2 workspaces must re-index after the graph profile change.
 
 The local profile uses SQLite, exact cosine ranking over real embeddings and in-process traversal of persisted relationships. Use one worker with this profile. The first ingestion and first reranked query require network access to download [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) and [ms-marco-MiniLM-L6-v2](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2). Set HF_HUB_OFFLINE=1 after caching both if desired.
 
 ### Try a two-document question
 
-1. Upload `parts.txt` and `offices.txt` from [the examples directory](../../examples). Wait for both jobs to complete.
+1. Upload `parts.txt` and `offices.txt` from [the examples directory](../../../examples). Wait for both jobs to complete.
 2. Select graph and ask “Where is the company that supplies PART-7 based?”
 3. Open the citations to inspect the supplier and location records. The join rule requires both records and rejects ambiguous matches in the retrieved evidence.
 4. Delete the parts document and ask again. The answer should abstain. Re-indexing preserves the source revision and creates new chunk IDs.
@@ -59,7 +59,7 @@ Configure WORKSPACES as a comma-separated UUID list before initialization. Run t
 ## Models and evidence
 
 - EMBED_MODEL and RANK_MODEL accept Sentence Transformers compatible model paths or repository IDs. Use consistent settings in API and worker. Re-index all documents after embedding or extraction changes. Queries fail closed on incompatible profiles.
-- Local extraction recognizes the explicit relations in [models.py](../../graphmind/models.py). Identifiers such as ORG-42 anchor cross-document expansion. The default answer path renders exact supporting excerpts as partial answers. [Closed joins](../../graphmind/joins.py) compose explicit supplier, owner, manufacturer and location statements. Other compositional conclusions require a generator.
+- Local extraction recognizes the explicit relations in [models.py](../../../graphmind/models.py). Identifiers such as ORG-42 anchor cross-document expansion. The default answer path renders exact supporting excerpts as partial answers. [Closed joins](../../../graphmind/joins.py) compose explicit supplier, owner, manufacturer and location statements. Other compositional conclusions require a generator.
 - To use a [Chat Completions compatible endpoint](https://developers.openai.com/api/reference/resources/chat), set CHAT_URL to the full POST URL and CHAT_KEY if needed. Set EXTRACT_MODEL, PLAN_MODEL, GENERATE_MODEL and VERIFY_MODEL to approved model IDs. Generation requires verification. Roles can use separate ROLE_URL and ROLE_KEY settings in the process environment, for example VERIFY_URL. Add those overrides to Compose explicitly when needed. The adapter expects JSON text in choices[0].message.content.
 - Hosted models receive questions or document text. Use only endpoints approved for **every workspace** in the deployment. Disable external tracing. No model can execute queries, call tools or change application permissions. Model judgments may be wrong. Review the underlying spans.
 

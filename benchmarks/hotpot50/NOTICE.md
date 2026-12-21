@@ -1,0 +1,5 @@
+# Attribution and scope
+
+This subset and the associated HotpotQA response excerpts are adapted from [HotpotQA](https://hotpotqa.github.io/) by Zhilin Yang, Peng Qi, Saizheng Zhang, Yoshua Bengio, William W. Cohen, Ruslan Salakhutdinov and Christopher D. Manning, [EMNLP 2018](https://aclanthology.org/D18-1259/). The original questions, supporting facts and Wikipedia text are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). This adaptation and redistributed excerpts use the same license. Wikipedia article titles appear in documents.jsonl. Contributors are listed in the revision histories at https://en.wikipedia.org/wiki/ followed by the URL-encoded title and ?action=history.
+
+[Source mirror](https://huggingface.co/datasets/hotpotqa/hotpot_qa), distractor configuration, validation rows 0 through 399. The selection script filters bridge questions, validates source references, adds titles, takes prefixes up to 800 characters, assigns deterministic IDs, and pools the contexts. No endorsement is implied. This subset is not an official leaderboard evaluation.

@@ -214,11 +214,32 @@ if not pg:
 
 
 def init():
-    Base.metadata.create_all(engine)
-    if pg:
-        with engine.begin() as c:
+    with engine.begin() as c:
+        if pg:
+            # Serialize schema creation. Readers need no exclusive locks on an
+            # already initialized database when provisioning another workspace.
+            c.execute(text("SELECT pg_advisory_xact_lock(7389446172)"))
+        Base.metadata.create_all(c)
+        if pg:
+            policy = "((w)::text = current_setting('app.workspace'::text, true))"
             for table in Base.metadata.sorted_tables:
                 t = table.name
+                configured = c.scalar(
+                    text("""
+                    SELECT EXISTS (
+                      SELECT 1 FROM pg_class r
+                      JOIN pg_namespace n ON n.oid=r.relnamespace
+                      JOIN pg_policies p ON p.schemaname=n.nspname AND p.tablename=r.relname
+                      WHERE r.oid=to_regclass(:table) AND r.relrowsecurity AND r.relforcerowsecurity
+                        AND p.policyname='tenant' AND p.cmd='ALL'
+                        AND p.roles=ARRAY['public']::name[] AND p.permissive='PERMISSIVE'
+                        AND p.qual=:policy AND p.with_check=:policy
+                    )
+                """),
+                    {"table": t, "policy": policy},
+                )
+                if configured:
+                    continue
                 c.execute(text(f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY"))
                 c.execute(text(f"ALTER TABLE {t} FORCE ROW LEVEL SECURITY"))
                 c.execute(text(f"DROP POLICY IF EXISTS tenant ON {t}"))

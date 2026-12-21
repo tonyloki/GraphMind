@@ -14,6 +14,20 @@ def main():
         pg and os.environ["QDRANT_URL"].startswith("http") and os.environ["NEO4J_URI"]
     )
     init()
+    # Initializing an unchanged schema must not require exclusive table locks.
+    from sqlalchemy import event
+
+    def bound_lock_wait(conn):
+        conn.execute(text("SET LOCAL lock_timeout = '2s'"))
+
+    with engine.begin() as reader:
+        reader.execute(text("LOCK TABLE chunks IN ACCESS SHARE MODE"))
+        event.listen(engine, "begin", bound_lock_wait)
+        try:
+            init()
+        finally:
+            event.remove(engine, "begin", bound_lock_wait)
+    print("Repeat initialization with an active reader verified", flush=True)
     w, b = workspaces()[:2]
     client = TestClient(app)
 

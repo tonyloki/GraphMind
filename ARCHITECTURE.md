@@ -1,6 +1,6 @@
 # GraphMind implementation
 
-The [design studies](architecture/system-architecture.md) describe the original target. This page describes the feature branch. See the [security review](../SECURITY.md) before choosing a deployment boundary.
+The [design studies](docs/archive/architecture/system-architecture.md) describe the original target. This page describes the feature branch. See the [security review](docs/security.md) before choosing a deployment boundary.
 
 ```mermaid
 flowchart TD
@@ -29,7 +29,7 @@ flowchart TD
 
 ## Persistence and consistency
 
-All application records use a workspace key. PostgreSQL enforces row policies. SQLite is a single-host development option. Documents point at an active build and revision. A durable job carries source bytes, lease and generation. Workers write projections and publish chunks and postings through SQL under a generation check. Readers discard foreign, inactive and stale hits. A projection can be ahead or behind SQL. See [recovery](guides/TROUBLESHOOTING.md).
+All application records use a workspace key. PostgreSQL enforces row policies. SQLite is a single-host development option. Documents point at an active build and revision. A durable job carries source bytes, lease and generation. Workers write projections and publish chunks and postings through SQL under a generation check. Readers discard foreign, inactive and stale hits. A projection can be ahead or behind SQL. See [recovery](docs/troubleshooting.md).
 
 | Added table | Purpose |
 |---|---|

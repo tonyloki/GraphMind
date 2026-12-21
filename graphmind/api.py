@@ -31,6 +31,22 @@ app = FastAPI(title="GraphMind", version="1.0")
 bearer = HTTPBearer(auto_error=False)
 
 
+@app.get("/health/live")
+def live():
+    return {"status": "alive"}
+
+
+@app.get("/health/ready")
+def ready():
+    from .health import check
+
+    try:
+        check()
+    except Exception:
+        return JSONResponse({"status": "unavailable"}, status_code=503)
+    return {"status": "ready"}
+
+
 def fail(status, code):
     raise HTTPException(status, code)
 
@@ -476,7 +492,7 @@ class Benchmark(BaseModel):
     reranker: str = Field(max_length=256)
     generator: str = Field(max_length=256)
     strategies: dict[
-        Literal["vector", "fusion", "graph_raw", "graph", "adaptive"],
+        Literal["vector", "fusion", "graph_raw", "hybrid", "graph", "adaptive"],
         dict[str, float | None | list[str] | list[float]],
     ]
 

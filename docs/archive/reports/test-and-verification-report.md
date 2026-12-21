@@ -32,7 +32,7 @@ The four one-sentence files in examples/ supply one direct question, one two-hop
 
 Before the direct lookup fix, only one of three quotes matched the direct question's label in every mode. Graph and adaptive ranked the correct source third. After the fix, all modes ranked it first and cited it alone. The post-fix run had 24/24 valid citation round trips compared with 32/32 before. Exact hash validity alone missed the irrelevant evidence. Undefined denominators were excluded. The latency column excludes subsequent excerpt validation, with warmed models, a fixed mode order and no concurrent load. All benchmark answers used local rules or abstention. Unknown chat cost stays null.
 
-[Before fix](benchmarks/before-direct-fix.jsonl) · [After fix](benchmarks/benchmark.jsonl) · [Fixture](../../examples/benchmark.jsonl)
+[Before fix](benchmarks/before-direct-fix.jsonl) · [After fix](benchmarks/benchmark.jsonl) · [Fixture](../../../examples/benchmark.jsonl)
 
 ## Reproduction
 
