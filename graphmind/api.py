@@ -1,6 +1,8 @@
 import os
 import time
 from typing import Literal
+from collections import deque, OrderedDict
+from threading import Lock
 from uuid import UUID
 
 import jwt
@@ -22,7 +24,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import OperationalError
 
 from .db import Chunk, Document, Job, active, db, digest, lock, uid, workspaces
-from .db import Member
+from .db import Member, invalidate
 from .reason import Changed, answer, citation
 
 app = FastAPI(title="GraphMind", version="1.0")
@@ -52,8 +54,36 @@ async def storage_error(request, exc):
     return await problem(request, HTTPException(503, "storage_unavailable"))
 
 
+windows = OrderedDict()
+window_lock = Lock()
+
+
+def quota(w, actor):
+    now = time.monotonic()
+    with window_lock:
+        k = (w, actor)
+        times = windows.setdefault(k, deque())
+        windows.move_to_end(k)
+        while len(windows) > 4096:
+            windows.popitem(last=False)
+        while times and times[0] < now - 60:
+            times.popleft()
+        if len(times) >= int(os.getenv("REQUESTS_PER_MINUTE", "300")):
+            fail(429, "rate_limited")
+        times.append(now)
+
+
 @app.middleware("http")
 async def private(request, call_next):
+    if request.method in ("POST", "PUT", "PATCH"):
+        max_bytes = (
+            20_100_000
+            if request.url.path.endswith(("/content", "/documents"))
+            else 300000
+        )
+        length = request.headers.get("content-length", "")
+        if not length.isdecimal() or len(length) > 12 or int(length) > max_bytes:
+            return await problem(request, HTTPException(413, "invalid_length"))
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -91,16 +121,21 @@ def authorize(w: UUID, request: Request, token=Depends(bearer)):
     role = identity["roles"].get(str(w))
     if str(w) not in workspaces() or role not in ("admin", "editor", "reader"):
         fail(404, "missing")
-    if request.method == "DELETE" and role != "admin":
+    if (
+        request.method == "DELETE"
+        and role != "admin"
+        and request.scope["route"].name != "remove_conversation"
+    ):
         fail(403, "forbidden")
     if role == "reader" and (
         request.url.path.endswith("/documents")
         and request.method != "GET"
         or "/jobs/" in request.url.path
-        or request.method in ("PUT", "DELETE")
+        or request.method == "PUT"
         or request.url.path.endswith("/reindex")
     ):
         fail(403, "forbidden")
+    quota(str(w), identity["sub"])
     request.state.actor = identity["sub"]
     request.state.exp = identity["exp"]
     request.state.w = str(w)
@@ -169,6 +204,7 @@ def mutate(request, response, kind, d=None, file=None):
                     Job.state.in_(["queued", "running", "retry_wait"]),
                 )
                 if kind == "purge":
+                    invalidate(s, w, doc.id)
                     doc.deleted = 1
                     doc.active = None
                     space.epoch += 1
@@ -310,7 +346,7 @@ def excerpt(
 class Question(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     question: str = Field(min_length=1, max_length=8000)
-    mode: Literal["vector", "hybrid", "graph", "adaptive"]
+    mode: Literal["vector", "fusion", "graph_raw", "hybrid", "graph", "adaptive"]
 
 
 @router.post("/answers")
@@ -366,6 +402,120 @@ def revoke_member(actor: str, request: Request):
         member.grant_id = uid()
         space.epoch += 1
     return {"revoked": True}
+
+
+from .resolution import candidates, advisory
+from .db import Decision
+
+
+@router.get("/entities")
+def reviews(request: Request):
+    if request.state.role != "admin":
+        fail(403, "forbidden")
+    w = request.state.w
+    with db(w) as s:
+        validate_grant(s, request)
+        return candidates(s, w)
+
+
+@router.post("/entities/{pair_id}/{action}")
+def decide(
+    pair_id: str,
+    action: Literal["approve", "reject", "rollback", "advice"],
+    request: Request,
+):
+    if request.state.role != "admin":
+        fail(403, "forbidden")
+    w = request.state.w
+    with db(w) as s:
+        space = lock(s, w)
+        validate_grant(s, request)
+        item = next((x for x in candidates(s, w) if x["id"] == pair_id), None)
+        if not item:
+            fail(404, "missing")
+        if action == "advice":
+            return {"match": advisory(item)}
+        if action == "approve" and (
+            item["features"]["blocked"]
+            or sorted(item["canonical"]) != list(item["pair"])
+        ):
+            fail(409, "incompatible")
+        a, b = item["pair"]
+        for doc in {x["document_id"] for x in item["sources"]}:
+            invalidate(s, w, doc)
+        s.add(
+            Decision(
+                w=w,
+                left=a,
+                right=b,
+                action=action,
+                actor=request.state.actor,
+                evidence={
+                    "chunks": [x["chunk_id"] for x in item["sources"]],
+                    "features": item["features"],
+                },
+            )
+        )
+        space.epoch += 1
+        return {"action": action}
+
+
+from .conversations import register
+
+register(router, Question, validate_grant, query)
+from .db import EvaluationRun
+
+
+class Benchmark(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    id: UUID
+    dataset: str = Field(max_length=80)
+    version: str = Field(max_length=100)
+    size: int = Field(ge=1, le=100000)
+    embedding: str = Field(max_length=256)
+    reranker: str = Field(max_length=256)
+    generator: str = Field(max_length=256)
+    strategies: dict[
+        Literal["vector", "fusion", "graph_raw", "graph", "adaptive"],
+        dict[str, float | None | list[str] | list[float]],
+    ]
+
+
+@router.post("/runs", status_code=201)
+def import_run(body: Benchmark, request: Request):
+    if request.state.role != "admin":
+        fail(403, "forbidden")
+    w = request.state.w
+    report = body.model_dump(mode="json")
+    if len(str(report)) > 250000 or not body.strategies:
+        fail(422, "invalid_report")
+    with db(w) as s:
+        lock(s, w)
+        validate_grant(s, request)
+        if s.get(EvaluationRun, (w, str(body.id))):
+            fail(409, "duplicate")
+        s.add(
+            EvaluationRun(
+                w=w, id=str(body.id), actor=request.state.actor, report=report
+            )
+        )
+    return report
+
+
+@router.get("/runs")
+def list_runs(request: Request):
+    w = request.state.w
+    with db(w) as s:
+        validate_grant(s, request)
+        return [
+            row.report
+            for row in s.scalars(
+                select(EvaluationRun)
+                .where(EvaluationRun.w == w)
+                .order_by(EvaluationRun.created.desc())
+                .limit(20)
+            )
+        ]
 
 
 app.include_router(router)

@@ -77,7 +77,7 @@ def smoke():
             page.get_by_text("Inspect retrieval").click()
             assert page.locator(".edges button").count() >= 3
             page.locator(".answer article button").first.click()
-            expect(page.locator("blockquote").first).to_be_visible()
+            expect(page.locator(".answer article blockquote").first).to_be_visible()
             print(
                 "Browser upload, adaptive answer, relationships and source opened",
                 flush=True,
@@ -98,13 +98,25 @@ def smoke():
             results = [json.loads(line) for line in output.read_text().splitlines()]
             assert len(results) == 20 and not any("error" in r for r in results)
             page.get_by_text("Evaluation results", exact=True).click()
-            page.locator("section input[type=file]").set_input_files(str(output))
+            page.locator("section input[accept='.jsonl']").set_input_files(str(output))
             expect(
                 page.locator("section details").first.locator("article")
             ).to_have_count(4)
+            page.get_by_text("Compare saved benchmarks (0)").click()
+            page.locator("input[accept='.json']").set_input_files(
+                "benchmarks/results/test/summary.json"
+            )
+            page.get_by_text("150 questions", exact=False).first.click(timeout=15000)
+            expect(page.locator("table").last).to_contain_text("graph_raw")
+            page.set_viewport_size({"width": 390, "height": 844})
+            assert page.evaluate(
+                "document.documentElement.scrollWidth <= window.innerWidth"
+            )
             page.on("dialog", lambda d: d.accept())
             for n in reversed(range(4)):
-                page.get_by_role("button", name="Delete", exact=True).first.click()
+                page.locator("aside").get_by_role(
+                    "button", name="Delete", exact=True
+                ).first.click()
                 expect(page.locator("aside article")).to_have_count(n, timeout=30000)
             expect(page.locator('[role="status"]')).to_have_text("", timeout=30000)
             browser.close()

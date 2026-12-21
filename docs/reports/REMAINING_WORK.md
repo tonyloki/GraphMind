@@ -1,0 +1,8 @@
+# Release gates
+
+1. Independently adjudicate the synthetic labels and add a separate blinded corpus with paraphrases, repeated predicates, negations, ambiguous entities, distractors, temporal intervals and diverse source formats. Freeze the dataset before evaluating. Run the historical revision under comparable limits.
+2. Provision an approved evaluator with sufficient capacity. Run the [judge command](EVALUATION_REPORT.md) on all 750 held-out rows. Report per-mode applicable counts, failures and uncertainty. Use separate reviewed generator and verifier models for semantic evaluation.
+3. Validate entity matching against labeled pairs and calibrate confidence on an independent development set. Test history, renames, subsidiary relationships and multi-step rollback at scale. Add pagination and indexed candidate blocking beyond the current bounded review queue.
+4. Extend claim decomposition beyond sentences, test counterevidence outside the top passages and measure rejection of unrelated citations. Expand plural and implicit conversational references beyond identifiers. Test concurrent writes and long histories.
+5. Install Docker and exercise the [deployment procedure](../guides/DEPLOYMENT_GUIDE.md) on empty and upgraded volumes. Simulate store loss, worker crashes, stale projections, key rotation and backup restoration. Verify database least privilege, TLS, shared quotas, monitoring and load limits.
+6. Execute a full assistive technology and physical mobile-device audit. Review dependency provenance, including the local CPU torch wheel, and perform a separate security assessment before handling sensitive data.

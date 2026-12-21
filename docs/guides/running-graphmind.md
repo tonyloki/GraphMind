@@ -1,6 +1,6 @@
 # Running GraphMind
 
-[Documentation](../README.md) / [Configuration](environment-configuration-guide.md)
+[Documentation](../README.md) / [Configuration](ENVIRONMENT_CONFIGURATION_GUIDE.md)
 
 ## Windows quick start
 
@@ -26,7 +26,7 @@ Start each process in its own terminal in this folder.
 
 Run `.\local.ps1 token` in another terminal. Paste the workspace UUID and one-hour token into [the web app](http://127.0.0.1:3000). Keep tokens and the generated .env private. The client stores credentials in component memory. The [API explorer](http://127.0.0.1:8000/docs) exposes the implemented request schema.
 
-Use [the configuration guide](environment-configuration-guide.md) for optional provider settings. Existing v1 workspaces must re-index after the graph profile change.
+Use [the configuration guide](ENVIRONMENT_CONFIGURATION_GUIDE.md) for optional provider settings. Existing v1 and v2 workspaces must re-index after the graph profile change.
 
 The local profile uses SQLite, exact cosine ranking over real embeddings and in-process traversal of persisted relationships. Use one worker with this profile. The first ingestion and first reranked query require network access to download [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) and [ms-marco-MiniLM-L6-v2](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2). Set HF_HUB_OFFLINE=1 after caching both if desired.
 
@@ -39,7 +39,7 @@ The local profile uses SQLite, exact cosine ranking over real embeddings and in-
 
 ## Docker Compose
 
-The Compose deployment still needs end-to-end verification. See the [verification report](../reports/test-and-verification-report.md) for the native server tests.
+The Compose deployment still needs end-to-end verification. See the [verification report](../reports/TEST_AND_VERIFICATION_REPORT.md) for the native server tests.
 
 Use Docker with Compose v2. Generate settings once with `python configure.py` if .env does not exist. Run the commands below in PowerShell. The Compose database is separate from the local profile. Issue a token for that database.
 

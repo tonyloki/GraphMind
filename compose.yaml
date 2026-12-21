@@ -11,6 +11,8 @@ x-service: &service
     EXTRACT_MODEL: ${EXTRACT_MODEL:-}
     PLAN_MODEL: ${PLAN_MODEL:-}
     GENERATE_MODEL: ${GENERATE_MODEL:-}
+    RESOLVE_MODEL: ${RESOLVE_MODEL:-}
+    REQUESTS_PER_MINUTE: ${REQUESTS_PER_MINUTE:-300}
     VERIFY_MODEL: ${VERIFY_MODEL:-}
     EMBED_MODEL: ${EMBED_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
     RANK_MODEL: ${RANK_MODEL:-cross-encoder/ms-marco-MiniLM-L6-v2}

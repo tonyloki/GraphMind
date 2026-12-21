@@ -1,0 +1,1 @@
+{"case": "dev-1", "mode": "vector", "judge": "local", "embedding": "sentence-transformers/all-MiniLM-L6-v2", "errors": {}, "context_recall": 1.0}

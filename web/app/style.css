@@ -207,3 +207,20 @@ aside input[type="file"] {
   max-width: 100%;
   font-size: 12px;
 }
+
+.turn,
+aside button {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  text-align: left;
+}
+.turn {
+  margin: 12px 0;
+}
+summary:focus-visible,
+button:focus-visible {
+  outline: 3px solid #03674f;
+}
+aside hr {
+  border: 1px solid #cedad2;
+}

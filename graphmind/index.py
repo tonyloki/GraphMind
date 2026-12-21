@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from neo4j import GraphDatabase
+from neo4j import GraphDatabase, Query
 from qdrant_client import QdrantClient
 from qdrant_client import models as m
 
@@ -109,15 +109,29 @@ def cleanup(w, doc, build):
         graph().execute_query("MATCH (e:Entity {w:$w}) WHERE NOT (e)--() DELETE e", w=w)
 
 
-def neighbors(w, keys):
-    rows, _, _ = graph().execute_query(
-        """
- MATCH (e:Entity {w:$w})<-[link:SUBJECT|OBJECT]-(a:Assertion {w:$w})-[:SUPPORTED_BY {w:$w}]->(c:Chunk {w:$w})
- WHERE link.w=$w AND e.key IN $keys
- RETURN DISTINCT c.id AS id ORDER BY id LIMIT 120
+def read_graph(w, cypher, **params):
+    with graph().session() as session:
+        return [r.data() for r in session.run(Query(cypher, timeout=4), w=w, **params)]
 
- """,
-        w=w,
-        keys=list(keys),
+
+def predicates(w):
+    return [
+        r["predicate"]
+        for r in read_graph(
+            w, "MATCH (a:Assertion {w:$w}) RETURN DISTINCT a.p AS predicate LIMIT 256"
+        )
+    ]
+
+
+def neighbors(w, keys, schema):
+    rows = read_graph(
+        w,
+        """
+    MATCH (e:Entity {w:$w})<-[link:SUBJECT|OBJECT]-(a:Assertion {w:$w})-[:SUPPORTED_BY {w:$w}]->(c:Chunk {w:$w})
+    WHERE link.w=$w AND e.key IN $keys AND a.p IN $schema
+    RETURN DISTINCT c.id AS id ORDER BY id LIMIT 120
+    """,
+        keys=sorted(keys)[:32],
+        schema=schema[:256],
     )
     return [r["id"] for r in rows]

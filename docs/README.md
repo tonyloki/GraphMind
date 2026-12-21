@@ -2,12 +2,14 @@
 
 [Back to the project](../README.md)
 
+[Current architecture and HTTP contract](ARCHITECTURE.md) | [Deployment](guides/DEPLOYMENT_GUIDE.md) | [Troubleshooting](guides/TROUBLESHOOTING.md) | [Security](../SECURITY.md)
+
 ## Run and configure
 
 | Guide | What you'll find |
 |---|---|
 | [Running GraphMind](guides/running-graphmind.md) | Windows setup, Docker Compose, workspace access, tests, and evaluation |
-| [Environment configuration](guides/environment-configuration-guide.md) | Generated settings, provider keys, model selection, and secret handling |
+| [Environment configuration](guides/ENVIRONMENT_CONFIGURATION_GUIDE.md) | Generated settings, provider keys, model selection, and secret handling |
 
 The running API exposes its [OpenAPI explorer](http://127.0.0.1:8000/docs) when the local server is up.
 
@@ -17,16 +19,18 @@ Start here to see what the application currently supports and which integrations
 
 | Report | What it covers |
 |---|---|
-| [Implementation audit](reports/implementation-audit-report.md) | Findings, changes, and the basis for the completion estimate |
-| [Feature matrix](reports/feature-completion-matrix.md) | Status, source files, test evidence, and gaps for each feature |
-| [Test and verification report](reports/test-and-verification-report.md) | Execution environments, measured results, limitations, and reproduction steps |
-| [Remaining work](reports/remaining-work.md) | Priorities and acceptance criteria for the next release |
+| [Implementation audit](reports/IMPLEMENTATION_AUDIT_REPORT.md) | Findings, changes, and release assessment |
+| [Feature matrix](reports/FEATURE_COMPLETION_MATRIX.md) | Status, source files, test evidence, and gaps for each feature |
+| [Test and verification report](reports/TEST_AND_VERIFICATION_REPORT.md) | Execution environments, measured results, limitations, and reproduction steps |
+| [Remaining work](reports/REMAINING_WORK.md) | Priorities and acceptance criteria for the next release |
+
+See [advanced evaluation](reports/EVALUATION_REPORT.md) and [stage notes](reports/stages.md). Lowercase hyphenated audit reports preserve the pre-upgrade record.
 
 The [benchmark fixture](../examples/benchmark.jsonl) corresponds to two runs of the same five questions. Compare [the original results](reports/benchmarks/before-direct-fix.jsonl) with [the results after the citation fix](reports/benchmarks/benchmark.jsonl).
 
 ## Architecture and design
 
-These documents describe the target architecture from the original design review. Use the [feature matrix](reports/feature-completion-matrix.md) to check which proposals have shipped.
+These documents describe the target architecture from the original design review. Use the [feature matrix](reports/FEATURE_COMPLETION_MATRIX.md) to check which proposals have shipped.
 
 | Document | Subject |
 |---|---|

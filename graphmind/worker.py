@@ -9,6 +9,8 @@ from collections import Counter
 from sqlalchemy import delete, or_, select, update
 
 from .db import Chunk, Document, Job, Posting, db, digest, lock, uid, workspaces
+from .db import invalidate
+from .resolution import mentions
 from .index import cleanup, project
 from .models import PROFILE, embed, extract, tokens
 
@@ -135,11 +137,14 @@ def run(w):
             stale = current.lease != b or d.generation != j.generation
             if not stale:
                 old = d.active
+                if old:
+                    invalidate(s, w, d.id)
                 s.execute(delete(Chunk).where(Chunk.w == w, Chunk.doc == d.id))
                 if chunks:
                     s.add_all(chunks)
                     s.flush()
                     for c in chunks:
+                        s.add_all(mentions(c))
                         s.add_all(
                             Posting(w=w, chunk=c.id, term=t, freq=f)
                             for t, f in Counter(tokens(c.body)).items()

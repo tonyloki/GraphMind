@@ -2,7 +2,7 @@
 
 GraphMind answers questions across private document collections and links each claim to its source passages. It combines vector search, BM25, knowledge graph traversal, and cross-encoder reranking in a bounded LangGraph workflow.
 
-[Documentation](docs/README.md) · [Configuration](docs/guides/environment-configuration-guide.md) · [Test results](docs/reports/test-and-verification-report.md) · [Roadmap](docs/reports/remaining-work.md)
+[Documentation](docs/README.md) · [Configuration](docs/guides/ENVIRONMENT_CONFIGURATION_GUIDE.md) · [Test results](docs/reports/TEST_AND_VERIFICATION_REPORT.md) · [Roadmap](docs/reports/REMAINING_WORK.md)
 
 ## Follow a question across three documents
 
@@ -45,14 +45,21 @@ Upload the four text files in [examples](examples/), select **Graph**, and ask t
 
 The local demo downloads public models on first use and needs no hosted model key. It uses SQLite, exact vector search, and in-process graph traversal. See the [running guide](docs/guides/running-graphmind.md) for PostgreSQL, Neo4j, Qdrant, optional language models, and evaluation.
 
+## Advanced workspace
+
+Open a conversation and ask **Who supplies PART-7?** followed by **Where is the owner of it based?**. Inspect the resolved question, verification results and citations. Administrators can review identity candidates and import [summary.json](benchmarks/results/test/summary.json) under Compare saved benchmarks.
+
+The [evaluation report](docs/reports/EVALUATION_REPORT.md) covers 150 controlled questions, five retrieval configurations and a one-row Ragas smoke test. The [architecture and API](docs/ARCHITECTURE.md), [deployment guide](docs/guides/DEPLOYMENT_GUIDE.md) and [security review](SECURITY.md) describe the operating limits. Re-index older workspaces after upgrading to extraction profile v3.
+
 ## Repository layout
 
 | Directory | Contents |
 |---|---|
 | [graphmind/](graphmind/) | Python API, worker, storage adapters, retrieval, reasoning, and evaluation |
 | [web/](web/) | Next.js and TypeScript workspace |
+| [benchmarks/](benchmarks/) | Synthetic splits, independent label checks, scoring tools and raw results |
 | [examples/](examples/) | Sample documents and labeled questions |
 | [tests/](tests/) | Regression, server, browser, and provider checks |
 | [docs/](docs/) | Setup guides, architecture proposals, audit reports, and benchmark records |
 
-**Deployment status** — The native database integrations have been exercised with a small synthetic corpus. Full Docker Compose deployment, recovery under failure, and production-scale quality remain [open work](docs/reports/remaining-work.md). Use controlled test data while evaluating the system.
+**Deployment status** — The native database integrations have been exercised with a small synthetic corpus. Full Docker Compose deployment, large-scale recovery, and production-scale quality remain [open work](docs/reports/REMAINING_WORK.md). Use controlled test data while evaluating the system.

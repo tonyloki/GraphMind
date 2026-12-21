@@ -117,6 +117,82 @@ class Chunk(Scoped, Base):
     )
 
 
+class Mention(Scoped, Base):
+    __tablename__ = "mentions"
+    chunk = Column(String, index=True, nullable=False)
+    name = Column(Text, nullable=False)
+    key = Column(String, index=True, nullable=False)
+    entity = Column(String, index=True, nullable=False)
+    aliases = Column(JSON, nullable=False)
+    kind = Column(String)
+    predicates = Column(JSON)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["w", "chunk"], ["chunks.w", "chunks.id"], ondelete="CASCADE"
+        ),
+    )
+
+
+class Decision(Scoped, Base):
+    __tablename__ = "identity_decisions"
+    left = Column(String, nullable=False)
+    right = Column(String, nullable=False)
+    action = Column(String, nullable=False)
+    actor = Column(String, nullable=False)
+    stamp = Column(Float, default=time.time)
+    evidence = Column(JSON, nullable=False)
+
+
+class EvaluationRun(Scoped, Base):
+    __tablename__ = "evaluation_runs"
+    actor = Column(String, nullable=False)
+    created = Column(Float, default=time.time)
+    report = Column(JSON, nullable=False)
+
+
+class Conversation(Scoped, Base):
+    __tablename__ = "conversations"
+    actor = Column(String, nullable=False, index=True)
+    title = Column(String, nullable=False)
+    summary = Column(JSON, nullable=False, default=dict)
+    updated = Column(Float, default=time.time, index=True)
+    version = Column(Integer, default=0)
+
+
+class Message(Scoped, Base):
+    __tablename__ = "messages"
+    thread = Column(String, index=True, nullable=False)
+    role = Column(String, nullable=False)
+    body = Column(Text, nullable=False)
+    details = Column(JSON, nullable=False, default=dict)
+    created = Column(Float, default=time.time)
+    ordinal = Column(Integer, nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["w", "thread"], ["conversations.w", "conversations.id"], ondelete="CASCADE"
+        ),
+        UniqueConstraint("w", "thread", "ordinal"),
+    )
+
+
+def invalidate(s, w, doc):
+    from sqlalchemy import delete
+
+    # Later turns can refer to earlier evidence indirectly. Clear affected threads together.
+    ids = {
+        m.thread
+        for m in s.scalars(
+            select(Message).where(Message.w == w, Message.role == "assistant")
+        )
+        if any(hit["document_id"] == doc for hit in m.details.get("retrieval", []))
+    }
+    for key in ids:
+        thread = s.get(Conversation, (w, key))
+        thread.summary = {}
+        thread.version += 1
+        s.execute(delete(Message).where(Message.w == w, Message.thread == key))
+
+
 class Posting(Scoped, Base):
     __tablename__ = "postings"
     chunk = Column(String, index=True)

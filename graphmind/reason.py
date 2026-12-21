@@ -9,7 +9,9 @@ from sqlalchemy import func, select
 
 from .db import Chunk, Document, Posting, Workspace, active, db, digest, env, uid
 from .index import collection, neighbors, scope, vectors
-from .joins import supplier_location, chain_proof
+from . import planner, verification
+from .resolution import identities, normalize
+from .index import predicates
 from .models import usage
 from .models import ID, PROFILE, chat, embed, entities, reranker, sentences, tokens
 
@@ -108,6 +110,11 @@ class State(TypedDict, total=False):
     rewrites: list
     channels: dict
     result: dict
+    canonical: dict
+    names: dict
+    schema: list
+    analysis: dict
+    evidence_paths: list
 
 
 def plan(st):
@@ -129,7 +136,12 @@ def plan(st):
             for p in parts[:3]
             if isinstance(p, str) and len(p.strip()) > 4 and p != q
         )
-    return {"goals": goals}
+    schema = (
+        predicates(st["w"])
+        if env("NEO4J_URI") and st["mode"] in ("graph", "graph_raw", "adaptive")
+        else []
+    )
+    return {"goals": goals, "schema": schema}
 
 
 def retrieve(st):
@@ -145,6 +157,10 @@ def retrieve(st):
             )
         ):
             raise RuntimeError
+        mentions, canonical, _ = identities(s, w)
+        names = {}
+        for m in mentions:
+            names.setdefault(canonical[m.chunk, m.name], set()).add(m.name)
         remote = bool(env("QDRANT_URL"))
         if remote and not s.scalar(
             active(w).with_only_columns(Chunk.id, maintain_column_froms=True).limit(1)
@@ -162,11 +178,25 @@ def retrieve(st):
         data = {c.id: c for c in rows}
         lists = [[k for k in ids if k in data][:40] for ids in lists]
     ranked = fuse(lists)
-    keys = sorted(set(re.findall(ID, st["q"])))
+    keys = sorted(set(re.findall(ID, st["q"].upper())))
+    if not keys:
+        keys = sorted(
+            {
+                canonical[m.chunk, m.name]
+                for m in mentions
+                if any(
+                    " " + normalize(a) + " " in " " + normalize(st["q"]) + " "
+                    for a in [m.name, *m.aliases]
+                    if normalize(a)
+                )
+            }
+        )
     if not keys:
         keys = sorted({x for k in ranked[:3] for x in entities(data[k])})
     return dict(
         rows=data,
+        canonical=canonical,
+        names=names,
         ranked=ranked,
         channels={
             k: [
@@ -193,7 +223,9 @@ def expand(st):
     with db(w) as s:
         check(s, w, st["epoch"])
         if env("NEO4J_URI"):
-            ids = neighbors(w, keys)
+            ids = neighbors(
+                w, {v for k in keys for v in st["names"].get(k, {k})}, st["schema"]
+            )
             query = active(w).where(Chunk.id.in_(ids))
         else:
             query = active(w)
@@ -201,21 +233,22 @@ def expand(st):
         data = {**data, **more}
         ids = sorted(more)
     for key, path in st["frontier"]:
-        if key in seen:
+        if (key, tuple(path)) in seen:
             continue
-        seen.add(key)
+        seen.add((key, tuple(path)))
         count = 0
         for k in ids:
             if k not in data or k in path:
                 continue
             c = data[k]
             for a, p, b, start, end in c.facts:
+                a, b = [st["canonical"].get((k, t), t) for t in (a, b)]
                 if key not in (a, b):
                     continue
                 chain = path + [k]
                 paths.append(chain)
                 other = b if key == a else a
-                if re.fullmatch(ID, other) and other not in seen:
+                if other in st["names"] and (other, tuple(chain)) not in seen:
                     frontier.append((other, chain))
                 count += 1
             if count >= 10 or len(paths) >= 120:
@@ -226,16 +259,16 @@ def expand(st):
         rows=data,
         paths=paths[:120],
         depth=st["depth"] + 1,
-        frontier=frontier[:8],
+        frontier=frontier[:24],
         seen=sorted(seen),
     )
 
 
 def route(st):
     if (
-        st["mode"] in ("graph", "adaptive")
+        st["mode"] in ("graph", "graph_raw", "adaptive")
         and st["frontier"]
-        and st["depth"] < 3
+        and st["depth"] < planner.DEPTH
         and len(st["paths"]) < 120
     ):
         return "expand"
@@ -253,12 +286,14 @@ def rank(st):
         channels.setdefault(k, []).append("graph")
     # Recover passages missed by extraction using evidence-bound bridge identifiers.
     if st["mode"] == "adaptive" and st["paths"]:
-        terms = sorted(set(st["seen"]) - set(re.findall(ID, st["q"])))[:3]
+        terms = sorted(
+            {x[0] for x in st["seen"]} - set(re.findall(ID, st["q"].upper()))
+        )[:3]
         with db(st["w"]) as s:
             check(s, st["w"], st["epoch"])
             for key in terms:
                 rewritten = (
-                    key
+                    sorted(st["names"].get(key, {key}))[0]
                     + " "
                     + " ".join(
                         t for t in tokens(st["q"]) if len(t) > 4 and "-" not in t
@@ -276,39 +311,29 @@ def rank(st):
                 )
                 lists.append([k for k in ids if k in data])
     ids = fuse(lists)[:30]
-    if ids and st["mode"] != "vector":
+    if ids and st["mode"] not in ("vector", "fusion", "graph_raw"):
         pairs = [(st["q"], data[k].body) for k in ids]
         scores = reranker().predict(pairs, show_progress_bar=False)
         grades = {k: float(v) for k, v in zip(ids, scores, strict=True)}
         if not np.isfinite(scores).all():
             raise ValueError
         ids = [k for _, k in sorted(zip(scores, ids, strict=True), reverse=True)]
-        # Pack bridge evidence together with a relevant endpoint.
-        for k in (
-            ids[:3]
-            if not re.fullmatch(
-                r"where is " + ID + r"(?: based| located| headquartered)?[?]?",
-                st["q"],
-                re.I,
-            )
-            else []
-        ):
-            options = [p for p in st["paths"] if p[-1] == k and len(p) > 1]
-            if options:
-                ids = list(dict.fromkeys(min(options, key=len) + ids))
-                break
-    # Prefer complete three-edge paths for nested relationship questions.
-    if re.search(r"\b(owner|parent|manufacturer)\b", st["q"], re.I):
-        full = [
-            path
-            for path in st["paths"]
-            if len(path) == 3 and all(k in grades for k in path)
-        ]
-        if full:
-            best = max(full, key=lambda path: sum(grades[k] for k in path))
-            ids = list(dict.fromkeys(best + ids))
+    pool = list(dict.fromkeys(ids + graph_ids))[:120]
+    analysis, chains = planner.solve(
+        st["w"], st["q"], [data[k] for k in pool], st["canonical"]
+    )
+    if chains and st["mode"] in ("adaptive", "graph", "graph_raw"):
+        ids = list(
+            dict.fromkeys([e["chunk_id"] for path in chains[:2] for e in path] + ids)
+        )
     return dict(
-        ranked=ids[:8], rows=data, scores=grades, rewrites=rewrites, channels=channels
+        ranked=ids[:10],
+        rows=data,
+        scores=grades,
+        rewrites=rewrites,
+        channels=channels,
+        analysis=analysis,
+        evidence_paths=chains,
     )
 
 
@@ -326,53 +351,51 @@ def generate(st):
                 seen.add(quote)
     citations = citations[:80]
     claims = []
-    proof = chain_proof(q, citations)
-    if proof is None:
-        proof = supplier_location(q, citations)
+    proof = planner.proof(st["analysis"], st["evidence_paths"], citations)
+    # A generated endpoint must agree with the independently derived chain.
+    if proof and not st["analysis"].get("set_query") and env("GENERATE_MODEL"):
+        if not env("VERIFY_MODEL"):
+            raise RuntimeError
+        direct = len(proof) == 1
+        last = st["evidence_paths"][0][-1]
+        expected = last["object" if last["direction"] == 1 else "subject"]
+        premises = [t for t, _ in (proof if direct else proof[:-1])]
+        draft = chat(
+            "GENERATE",
+            'Answer the question using the ordered evidence. Return only the exact endpoint name without punctuation as {"answer":"..."} or an empty string if insufficient.',
+            dict(question=q, evidence=premises),
+        )
+        value = draft.get("answer")
+        if not isinstance(value, str) or value.strip() != expected:
+            proof = []
+        else:
+            check_result = chat(
+                "VERIFY",
+                'Is this answer entailed by the complete evidence chain for the question? Return {"supported":true} or {"supported":false}.',
+                dict(question=q, answer=value, evidence=premises),
+            )
+            proof = (
+                (proof if direct else proof[:-1] + [(value.strip(), proof[-1][1])])
+                if check_result.get("supported") is True
+                else []
+            )
     verified = proof is not None or bool(env("GENERATE_MODEL"))
     if proof is not None:
         claims = proof
     elif citations and env("GENERATE_MODEL"):
         if not env("VERIFY_MODEL"):
             raise RuntimeError
-        aliases = {str(i): c["id"] for i, c in enumerate(citations, 1)}
         evidence = {str(i): c["quote"] for i, c in enumerate(citations, 1)}
         drafts = chat(
             "GENERATE",
             'Answer only with supported atomic statements. Return {"claims":[{"text":"...","ids":["source id"]}]}. Include all bridge evidence. Abstain via empty list.',
             dict(question=q, evidence=evidence),
         )
-        for draft in drafts["claims"][:8]:
-            ids = draft["ids"]
-            if (
-                not isinstance(draft.get("text"), str)
-                or not draft["text"].strip()
-                or len(draft["text"]) > 2000
-            ):
-                continue
-            if (
-                not isinstance(ids, list)
-                or not ids
-                or not all(isinstance(k, str) and k in evidence for k in ids)
-            ):
-                continue
-            numbers = set(re.findall(r"\b[0-9]+(?:[.,][0-9]+)?\b", draft["text"]))
-            combined = " ".join(evidence[k] for k in ids)
-            if not numbers.issubset(
-                set(re.findall(r"\b[0-9]+(?:[.,][0-9]+)?\b", combined))
-            ):
-                continue
-            if not set(re.findall(ID, draft["text"])).issubset(
-                set(re.findall(ID, combined))
-            ):
-                continue
-            verdict = chat(
-                "VERIFY",
-                'Check whether every part answers the question and follows from the cited text including identity, dates and numbers. Reject conflicts with the retrieved evidence, multiple claims or irrelevant citations. Return {"supported":true} or {"supported":false}.',
-                dict(question=q, claim=draft["text"], cited_ids=ids, evidence=evidence),
+        claims = list(
+            verification.atomic(
+                drafts["claims"], {str(i): c for i, c in enumerate(citations, 1)}
             )
-            if verdict.get("supported") is True:
-                claims.append((draft["text"], [aliases[k] for k in ids]))
+        )
     else:
         # Offline extractive mode can only return exact spans. Require anchor coverage.
         words = set(tokens(q)) - set(
@@ -425,23 +448,58 @@ def generate(st):
         ):
             chosen = []
         claims = [(c["quote"], [c["id"]]) for c in chosen]
+    claims, verdicts = verification.release(
+        st, citations, claims, proof is None and bool(env("GENERATE_MODEL"))
+    )
     used = {k for _, ids in claims for k in ids}
     refs = [c for c in citations if c["id"] in used]
     indexes = {c["id"]: i for i, c in enumerate(refs, 1)}
     result = dict(
         request_id=uid(),
+        verification=verdicts,
+        plan=st["analysis"],
+        evidence_paths=[
+            [
+                dict(
+                    e,
+                    channels=st["channels"].get(e["chunk_id"], []),
+                    confidence="source_match",
+                )
+                for e in path
+            ]
+            for path in st["evidence_paths"]
+            if all(e["chunk_id"] in st["ranked"] for e in path)
+        ],
+        summary=f"Checked {len(st['ranked'])} passages and found {len(st['evidence_paths'])} complete evidence paths.",
         requested_mode=st["mode"],
         executed_mode=("graph" if st["depth"] else "hybrid")
         if st["mode"] == "adaptive"
         else st["mode"],
-        status=("answered" if verified else "partial") if claims else "abstained",
+        status=("answered" if verified and len(claims) == len(verdicts) else "partial")
+        if claims
+        else "abstained",
         reason=(None if verified else "extractive_only")
         if claims
         else "insufficient_evidence",
         claims=[
             dict(
-                id=str(i),
+                id=[v["claim_id"] for v in verdicts if v["status"] == "SUPPORTED"][
+                    i - 1
+                ],
                 text=t,
+                status="SUPPORTED",
+                entities=sorted(set(re.findall(ID, t))),
+                assertion_ids=[
+                    e["assertion_id"]
+                    for path in st["evidence_paths"]
+                    for e in path
+                    if any(
+                        c["id"] in ids
+                        and c["chunk_id"] == e["chunk_id"]
+                        and c["start_cp"] == e["start_cp"]
+                        for c in refs
+                    )
+                ],
                 kind="direct" if len(ids) == 1 else "derived",
                 citation_ids=ids,
                 premise_ids=[str(n) for n in range(1, i)]

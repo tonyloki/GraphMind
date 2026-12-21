@@ -140,7 +140,7 @@ export function Evaluation() {
               {rows.length} cases · {rows.filter((r) => r.error).length} errors
               · mean {mean(rows.map((r) => r.seconds))} s
             </p>
-            Recall@8 {mean(rows.map((r) => r.recall))} · complete support{" "}
+            Recall@10 {mean(rows.map((r) => r.recall))} · complete support{" "}
             {mean(rows.map((r) => r.complete_support))} · correct abstention{" "}
             {mean(rows.map((r) => r.correct_abstention))}
           </article>
