@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 408" role="img" aria-label="Accuracy and context recall at ten by corpus and retrieval mode"><rect width="880" height="408" fill="#f5f7f4" rx="16"/><g font-family="Arial,sans-serif" fill="#173e36" font-size="15">
+<text x="24" y="36" font-size="19" font-weight="bold">HotpotQA bridge subset</text>
+<text x="200" y="36">Answer accuracy</text>
+<text x="24" y="74">Dense</text>
+<rect x="200" y="60" width="230" height="16" fill="#dce7e2"/><rect x="200" y="60" width="0.00" height="16" fill="#73928b"/><text x="443" y="74">0.0%</text>
+<text x="24" y="114">Hybrid</text>
+<rect x="200" y="100" width="230" height="16" fill="#dce7e2"/><rect x="200" y="100" width="0.00" height="16" fill="#43837e"/><text x="443" y="114">0.0%</text>
+<text x="24" y="154">GraphMind</text>
+<rect x="200" y="140" width="230" height="16" fill="#dce7e2"/><rect x="200" y="140" width="0.00" height="16" fill="#0a5946"/><text x="443" y="154">0.0%</text>
+<text x="535" y="36">Context recall @ 10</text>
+<rect x="535" y="60" width="230" height="16" fill="#dce7e2"/><rect x="535" y="60" width="200.10" height="16" fill="#73928b"/><text x="778" y="74">87.0%</text>
+<rect x="535" y="100" width="230" height="16" fill="#dce7e2"/><rect x="535" y="100" width="218.50" height="16" fill="#43837e"/><text x="778" y="114">95.0%</text>
+<rect x="535" y="140" width="230" height="16" fill="#dce7e2"/><rect x="535" y="140" width="218.50" height="16" fill="#0a5946"/><text x="778" y="154">95.0%</text>
+<text x="24" y="230" font-size="19" font-weight="bold">Controlled relationships</text>
+<text x="200" y="230">Answer accuracy</text>
+<text x="24" y="268">Dense</text>
+<rect x="200" y="254" width="230" height="16" fill="#dce7e2"/><rect x="200" y="254" width="40.25" height="16" fill="#73928b"/><text x="443" y="268">17.5%</text>
+<text x="24" y="308">Hybrid</text>
+<rect x="200" y="294" width="230" height="16" fill="#dce7e2"/><rect x="200" y="294" width="38.33" height="16" fill="#43837e"/><text x="443" y="308">16.7%</text>
+<text x="24" y="348">GraphMind</text>
+<rect x="200" y="334" width="230" height="16" fill="#dce7e2"/><rect x="200" y="334" width="230.00" height="16" fill="#0a5946"/><text x="443" y="348">100.0%</text>
+<text x="535" y="230">Context recall @ 10</text>
+<rect x="535" y="254" width="230" height="16" fill="#dce7e2"/><rect x="535" y="254" width="107.33" height="16" fill="#73928b"/><text x="778" y="268">46.7%</text>
+<rect x="535" y="294" width="230" height="16" fill="#dce7e2"/><rect x="535" y="294" width="112.21" height="16" fill="#43837e"/><text x="778" y="308">48.8%</text>
+<rect x="535" y="334" width="230" height="16" fill="#dce7e2"/><rect x="535" y="334" width="230.00" height="16" fill="#0a5946"/><text x="778" y="348">100.0%</text>
+</g></svg>

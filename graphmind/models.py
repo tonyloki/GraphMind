@@ -25,11 +25,13 @@ def schema(role):
         }
 
     schemas = {
+        "ENDPOINT": obj(answer=text),
         "PLAN": obj(queries=string_list),
         "EXTRACT": obj(facts={"type": "array", "items": string_list}),
         "GENERATE": obj(
             claims={"type": "array", "items": obj(text=text, ids=string_list)}
         ),
+        "RESOLVE": obj(match={"type": "boolean"}),
         "VERIFY": obj(supported={"type": "boolean"}),
     }
     return {
@@ -40,7 +42,7 @@ def schema(role):
 
 EMBED = env("EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
 RANK = env("RANK_MODEL", "cross-encoder/ms-marco-MiniLM-L6-v2")
-PROFILE = digest("|".join([EMBED, (env("EXTRACT_MODEL") or "rules"), "v2"]))
+PROFILE = digest("|".join([EMBED, (env("EXTRACT_MODEL") or "rules"), "v3"]))
 
 
 @lru_cache
@@ -83,7 +85,17 @@ def chat(role, instruction, data):
         json={
             "model": model,
             **(
-                {"response_format": schema(role), "temperature": 0, "max_tokens": 512}
+                {
+                    "response_format": schema(
+                        "ENDPOINT"
+                        if role == "GENERATE"
+                        and isinstance(data, dict)
+                        and isinstance(data.get("evidence"), list)
+                        else role
+                    ),
+                    "temperature": 0,
+                    "max_tokens": 512,
+                }
                 if env("CHAT_SCHEMA") == "1"
                 else {}
             ),
@@ -135,12 +147,34 @@ relation = r"(supplies|owns|acquired|manufactures|employs|founded|is based in|is
 def extract(body):
     facts = []
     for quote, offset in sentences(body):
-        m = re.fullmatch(
-            r"(.{1,100}?) " + relation + r" (.{1,100}?)[.!?]?", quote, re.IGNORECASE
+        expiry = re.fullmatch(
+            "("
+            + ID
+            + r") (has (?:a )?contracts? (?:expiring|ending) in) ((?:19|20)\d{2})[.]?",
+            quote,
+        )
+        if expiry:
+            facts.append([*expiry.groups(), offset, offset + len(quote)])
+            continue
+        text = re.sub(r"^(?:In )?(?:19|20)\d{2}[:,] +", "", quote)
+        text = re.sub(r" in (?:19|20)\d{2}[.]?$", "", text)
+        triple = re.fullmatch(
+            r"(.{1,100}?)\s+\|\s+([a-zA-Z ]{2,60})\s+\|\s+(.{1,100}?)[.]?", text
+        )
+        dynamic = re.fullmatch(
+            "(" + ID + r") ([a-z]+(?: [a-z]+){0,3}) (" + ID + r")[.]?", text
+        )
+        m = (
+            triple
+            or dynamic
+            or re.fullmatch(
+                r"(.{1,100}?) " + relation + r" (.{1,100}?)[.!?]?", text, re.IGNORECASE
+            )
         )
         if m:
             a, p, b = m.groups()
-            facts.append([a, p.lower(), b, offset, offset + len(quote)])
+            if not re.search(r"\b(no|never|not|ignore|may|might)\b", p, re.I):
+                facts.append([a, p.lower(), b, offset, offset + len(quote)])
     if env("EXTRACT_MODEL"):
         result = chat(
             "EXTRACT",
@@ -162,6 +196,4 @@ def extract(body):
 
 
 def entities(c):
-    return set(re.findall(ID, c.body)) | {
-        x for a, _, b, *_ in c.facts for x in [a, b] if re.fullmatch(ID, x)
-    }
+    return set(re.findall(ID, c.body)) | {x for a, _, b, *_ in c.facts for x in [a, b]}

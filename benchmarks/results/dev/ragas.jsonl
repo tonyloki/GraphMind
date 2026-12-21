@@ -1,0 +1,1 @@
+{"case": "dev-1", "mode": "vector", "judge": "local", "embedding": "sentence-transformers/all-MiniLM-L6-v2", "errors": {"context_recall": "ValidationError"}, "context_precision": 0.6388888888675925, "faithfulness": 1.0, "answer_relevancy": 0.5246777852853972, "answer_correctness": 0.9133412334113813}

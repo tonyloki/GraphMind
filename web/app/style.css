@@ -207,3 +207,116 @@ aside input[type="file"] {
   max-width: 100%;
   font-size: 12px;
 }
+
+.turn,
+aside button {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  text-align: left;
+}
+.turn {
+  margin: 12px 0;
+}
+summary:focus-visible,
+button:focus-visible {
+  outline: 3px solid #03674f;
+}
+aside hr {
+  border: 1px solid #cedad2;
+}
+
+.answer {
+  background: white;
+  border: 1px solid #d2dbd3;
+  border-radius: 18px;
+  padding: clamp(16px, 3vw, 38px);
+}
+.answer > p {
+  border-left: 3px solid #147359;
+  padding-left: 18px;
+}
+.reason-summary {
+  font-weight: 600;
+}
+.resolved,
+.file {
+  font-size: 13px;
+  color: #49695d;
+}
+.checks,
+.path li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.checks {
+  margin: 18px 0;
+}
+.checks span {
+  background: #fff0cd;
+  color: #7d4d00;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.checks span[data-ok="true"] {
+  background: #e1f2e9;
+  color: #15533b;
+}
+.path {
+  background: #f5f7f4;
+  border-radius: 12px;
+  padding: 16px;
+}
+.path ol {
+  padding: 0;
+  margin: 10px 0 0;
+  list-style: none;
+}
+.path li {
+  padding: 10px 0;
+  border-top: 1px solid #dbe6dc;
+  font-size: 14px;
+}
+.step {
+  background: #145843;
+  color: white;
+  border-radius: 50%;
+  width: 24px;
+  line-height: 24px;
+  text-align: center;
+}
+.relation {
+  color: #107459;
+}
+.file {
+  margin-left: auto;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+th,
+td {
+  padding: 8px 12px;
+  text-align: right;
+  border-bottom: 1px solid #d2dbd3;
+}
+th:first-child {
+  text-align: left;
+}
+caption {
+  text-align: left;
+  padding: 12px 0;
+  font-weight: 600;
+}
+thead {
+  background: #164f40;
+  color: white;
+}
+tbody tr:nth-child(odd) {
+  background: white;
+}

@@ -285,3 +285,140 @@ def test_three_hop_and_lost_lease():
     assert (
         answer(W, q.replace("DEVICE-5", "DEVICE-6"), "graph")["status"] == "abstained"
     )
+
+
+def test_identity_review():
+    from graphmind.resolution import normalize
+
+    assert normalize("  Acme, Corp. ") == normalize("ACME Corporation")
+    init()
+    upload("Northern Atlas Corporation supplies WIDGET-77.")
+    upload("Northern Atlas Corp is based in Dublin.")
+    q = "Where is the supplier of WIDGET-77 based?"
+    assert answer(W, q, "graph")["status"] == "abstained"
+    assert (
+        client.get(base + "/entities", headers=headers(role="reader")).status_code
+        == 403
+    )
+    choices = client.get(base + "/entities", headers=headers()).json()
+    item = next(
+        x
+        for x in choices
+        if "Northern Atlas Corp" in x["names"]
+        and "Northern Atlas Corporation" in x["names"]
+    )
+    assert item["status"] == "review"
+    url = base + "/entities/" + item["id"]
+    assert client.post(url + "/approve", headers=headers(B)).status_code == 404
+    assert client.post(url + "/approve", headers=headers()).status_code == 200
+    assert "Dublin" in answer(W, q, "graph")["answer"]
+    assert client.post(url + "/rollback", headers=headers()).status_code == 200
+    assert answer(W, q, "graph")["status"] == "abstained"
+    assert client.post(url + "/reject", headers=headers()).status_code == 200
+
+
+def test_thread():
+    init()
+    h = headers()
+    file = upload("DEPT-33 owns ASSET-12.")
+    upload("DEPT-33 is based in Vienna.")
+    route = base + "/conversations"
+    t = client.post(route, headers=h, json={}).json()
+    url = route + "/" + t["id"]
+    assert client.get(url, headers=headers(role="reader")).status_code == 404
+    assert client.get(url, headers=headers(B)).status_code == 404
+
+    def ask(q):
+        r = client.post(
+            url + "/messages", headers=h, json=dict(question=q, mode="graph")
+        )
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    assert ask("Who owns ASSET-12?")["status"] == "answered"
+    engine.dispose()
+    assert "Vienna" in ask("Where is it based?")["answer"]
+    assert len(client.get(url, headers=h).json()["messages"]) == 4
+    assert (
+        client.patch(url, headers=h, json={"title": "Research"}).json()["title"]
+        == "Research"
+    )
+    assert (
+        client.delete(file, headers={**headers(), "If-Match": '"1"'}).status_code == 202
+    )
+    assert not client.get(url, headers=h).json()["messages"]
+    assert run(W)
+    assert client.delete(url + "?reset=true", headers=h).status_code == 200
+    assert client.delete(url, headers=h).status_code == 200
+    assert client.get(url, headers=h).status_code == 404
+
+
+def test_runs_and_reader_permissions(monkeypatch):
+    import json
+
+    init()
+    h = headers(role="reader")
+    t = client.post(base + "/conversations", headers=h, json={}).json()
+    assert (
+        client.delete(base + "/conversations/" + t["id"], headers=h).status_code == 200
+    )
+    assert (
+        client.delete(base + "/documents/" + str(uuid.uuid4()), headers=h).status_code
+        == 403
+    )
+    url = base + "/runs"
+    data = json.loads(Path("benchmarks/results/test/summary.json").read_text())
+    assert client.post(url, json=data, headers=h).status_code == 403
+    assert (
+        client.post(url, json={**data, "size": 0}, headers=headers()).status_code == 422
+    )
+    assert client.post(url, json=data, headers=headers()).status_code == 201
+    assert client.post(url, json=data, headers=headers()).status_code == 409
+    assert client.get(url, headers=h).json()[0]["id"] == data["id"]
+    assert client.get(url.replace(W, B), headers=headers(B)).json() == []
+    monkeypatch.setenv("REQUESTS_PER_MINUTE", "1")
+    assert client.get(url, headers=h).status_code == 429
+
+
+def test_plural_followups():
+    init()
+    for text in [
+        "CO-11 has a contract expiring in 2028.",
+        "CO-12 has a contract expiring in 2028.",
+        "CO-13 has a contract expiring in 2027.",
+        "GROUP-5 owns CO-11.",
+        "GROUP-6 owns CO-12.",
+        "BUY-1 acquired GROUP-5.",
+        "BUY-2 acquired GROUP-6.",
+    ]:
+        upload(text)
+    root = base + "/conversations"
+    h = headers()
+    url = root + "/" + client.post(root, headers=h, json={}).json()["id"]
+    for q, ids in [
+        ("Which companies have contracts expiring in 2028?", ["CO-11", "CO-12"]),
+        ("Which of them have parent organizations?", ["GROUP-5", "GROUP-6"]),
+        ("Who acquired those parent organizations?", ["BUY-1", "BUY-2"]),
+        ("Show me the original evidence for the second company.", ["CO-12"]),
+    ]:
+        r = (
+            client.post(
+                url + "/messages", headers=h, json={"question": q, "mode": "graph"}
+            )
+            .raise_for_status()
+            .json()
+        )
+        assert r["status"] == "answered" and all(i in r["answer"] for i in ids), (
+            r["resolved_question"],
+            r["answer"],
+            r["plan"],
+        )
+        assert len(r["citations"]) == len(ids)
+
+
+def test_readiness():
+
+    init()
+    c = TestClient(app)
+    assert c.get("/health/live").json() == {"status": "alive"}
+    assert c.get("/health/ready").json() == {"status": "ready"}

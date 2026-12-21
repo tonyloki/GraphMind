@@ -117,6 +117,82 @@ class Chunk(Scoped, Base):
     )
 
 
+class Mention(Scoped, Base):
+    __tablename__ = "mentions"
+    chunk = Column(String, index=True, nullable=False)
+    name = Column(Text, nullable=False)
+    key = Column(String, index=True, nullable=False)
+    entity = Column(String, index=True, nullable=False)
+    aliases = Column(JSON, nullable=False)
+    kind = Column(String)
+    predicates = Column(JSON)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["w", "chunk"], ["chunks.w", "chunks.id"], ondelete="CASCADE"
+        ),
+    )
+
+
+class Decision(Scoped, Base):
+    __tablename__ = "identity_decisions"
+    left = Column(String, nullable=False)
+    right = Column(String, nullable=False)
+    action = Column(String, nullable=False)
+    actor = Column(String, nullable=False)
+    stamp = Column(Float, default=time.time)
+    evidence = Column(JSON, nullable=False)
+
+
+class EvaluationRun(Scoped, Base):
+    __tablename__ = "evaluation_runs"
+    actor = Column(String, nullable=False)
+    created = Column(Float, default=time.time)
+    report = Column(JSON, nullable=False)
+
+
+class Conversation(Scoped, Base):
+    __tablename__ = "conversations"
+    actor = Column(String, nullable=False, index=True)
+    title = Column(String, nullable=False)
+    summary = Column(JSON, nullable=False, default=dict)
+    updated = Column(Float, default=time.time, index=True)
+    version = Column(Integer, default=0)
+
+
+class Message(Scoped, Base):
+    __tablename__ = "messages"
+    thread = Column(String, index=True, nullable=False)
+    role = Column(String, nullable=False)
+    body = Column(Text, nullable=False)
+    details = Column(JSON, nullable=False, default=dict)
+    created = Column(Float, default=time.time)
+    ordinal = Column(Integer, nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["w", "thread"], ["conversations.w", "conversations.id"], ondelete="CASCADE"
+        ),
+        UniqueConstraint("w", "thread", "ordinal"),
+    )
+
+
+def invalidate(s, w, doc):
+    from sqlalchemy import delete
+
+    # Later turns can refer to earlier evidence indirectly. Clear affected threads together.
+    ids = {
+        m.thread
+        for m in s.scalars(
+            select(Message).where(Message.w == w, Message.role == "assistant")
+        )
+        if any(hit["document_id"] == doc for hit in m.details.get("retrieval", []))
+    }
+    for key in ids:
+        thread = s.get(Conversation, (w, key))
+        thread.summary = {}
+        thread.version += 1
+        s.execute(delete(Message).where(Message.w == w, Message.thread == key))
+
+
 class Posting(Scoped, Base):
     __tablename__ = "postings"
     chunk = Column(String, index=True)
@@ -138,11 +214,32 @@ if not pg:
 
 
 def init():
-    Base.metadata.create_all(engine)
-    if pg:
-        with engine.begin() as c:
+    with engine.begin() as c:
+        if pg:
+            # Serialize schema creation. Readers need no exclusive locks on an
+            # already initialized database when provisioning another workspace.
+            c.execute(text("SELECT pg_advisory_xact_lock(7389446172)"))
+        Base.metadata.create_all(c)
+        if pg:
+            policy = "((w)::text = current_setting('app.workspace'::text, true))"
             for table in Base.metadata.sorted_tables:
                 t = table.name
+                configured = c.scalar(
+                    text("""
+                    SELECT EXISTS (
+                      SELECT 1 FROM pg_class r
+                      JOIN pg_namespace n ON n.oid=r.relnamespace
+                      JOIN pg_policies p ON p.schemaname=n.nspname AND p.tablename=r.relname
+                      WHERE r.oid=to_regclass(:table) AND r.relrowsecurity AND r.relforcerowsecurity
+                        AND p.policyname='tenant' AND p.cmd='ALL'
+                        AND p.roles=ARRAY['public']::name[] AND p.permissive='PERMISSIVE'
+                        AND p.qual=:policy AND p.with_check=:policy
+                    )
+                """),
+                    {"table": t, "policy": policy},
+                )
+                if configured:
+                    continue
                 c.execute(text(f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY"))
                 c.execute(text(f"ALTER TABLE {t} FORCE ROW LEVEL SECURITY"))
                 c.execute(text(f"DROP POLICY IF EXISTS tenant ON {t}"))

@@ -14,6 +14,20 @@ def main():
         pg and os.environ["QDRANT_URL"].startswith("http") and os.environ["NEO4J_URI"]
     )
     init()
+    # Initializing an unchanged schema must not require exclusive table locks.
+    from sqlalchemy import event
+
+    def bound_lock_wait(conn):
+        conn.execute(text("SET LOCAL lock_timeout = '2s'"))
+
+    with engine.begin() as reader:
+        reader.execute(text("LOCK TABLE chunks IN ACCESS SHARE MODE"))
+        event.listen(engine, "begin", bound_lock_wait)
+        try:
+            init()
+        finally:
+            event.remove(engine, "begin", bound_lock_wait)
+    print("Repeat initialization with an active reader verified", flush=True)
     w, b = workspaces()[:2]
     client = TestClient(app)
 
@@ -84,6 +98,16 @@ def main():
                 )
             )
             assert s.scalar(text("select count(*) from chunks")) == 3
+        from graphmind.reconcile import reconcile
+        from graphmind.index import cleanup
+        from graphmind.db import active
+
+        with db(w) as s:
+            c = s.scalar(active(w))
+            cleanup(w, c.doc, c.build)
+        assert reconcile(w)["missing"] == {"qdrant": 1, "neo4j": 1}
+        assert reconcile(w, True)["rebuilt"] == 1
+        assert not any(reconcile(w)["missing"].values())
         engine.dispose()
         assert (
             vectors().count(collection, count_filter=scope(w=w), exact=True).count == 3
@@ -97,6 +121,56 @@ def main():
             "PostgreSQL RLS, pool reconnect, vector count and Neo4j assertions verified",
             flush=True,
         )
+        if os.getenv("GENERATE_MODEL"):
+            route = base(w) + "/conversations"
+            t = client.post(route, headers=auth[w], json={}).raise_for_status().json()
+            url = route + "/" + t["id"]
+            for question in ["Who supplies PART-7?", "Where is the owner of it based?"]:
+                result = (
+                    client.post(
+                        url + "/messages",
+                        headers=auth[w],
+                        json={"mode": "adaptive", "question": question},
+                    )
+                    .raise_for_status()
+                    .json()
+                )
+                print(
+                    result["resolved_question"],
+                    result["status"],
+                    result["model_calls"],
+                    flush=True,
+                )
+                assert result["status"] == "answered"
+                engine.dispose()
+            assert "Bengaluru" in result["answer"] and len(result["citations"]) == 2
+            assert {c["role"] for c in result["model_calls"]} == {"GENERATE", "VERIFY"}
+            assert (
+                len(TestClient(app).get(url, headers=auth[w]).json()["messages"]) == 4
+            )
+            # Verify persistence across a fresh interpreter without token arguments.
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    """
+import sys
+from fastapi.testclient import TestClient
+from graphmind.api import app
+response=TestClient(app).get(sys.argv[1],headers={"Authorization":sys.stdin.read()})
+messages=response.raise_for_status().json()["messages"]
+assert len(messages)==4 and "Bengaluru" in messages[-1]["content"]
+print("Persisted conversation read by a fresh API process")
+""",
+                    url,
+                ],
+                input=auth[w]["Authorization"],
+                text=True,
+                check=True,
+                timeout=120,
+            )
+            client.delete(url, headers=auth[w]).raise_for_status()
+            return
         for mode in ["graph", "adaptive", "hybrid", "vector"]:
             r = ask(w, mode)
             assert (

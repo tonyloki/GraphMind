@@ -1,0 +1,23 @@
+{
+  "dataset": "hotpot50",
+  "questions": 50,
+  "documents": 500,
+  "hash": "8b48423b381657d20f7adad441bb2247728fbb86e4b4d671b4e9f5806a1aa08b",
+  "modes": [
+    "vector",
+    "hybrid",
+    "adaptive"
+  ],
+  "embedding": "sentence-transformers/all-MiniLM-L6-v2",
+  "reranker": "cross-encoder/ms-marco-MiniLM-L6-v2",
+  "profile": "91c46ec92607eb46cda5231ca239be50d55c6f7144918c145e1e522c55088c5b",
+  "generator": "structured or excerpt",
+  "top_k": 10,
+  "python": "3.12.0",
+  "threads": "2",
+  "seed": 42,
+  "graph": "Neo4j",
+  "vector": "Qdrant",
+  "sql": "PostgreSQL",
+  "assertions": 22
+}

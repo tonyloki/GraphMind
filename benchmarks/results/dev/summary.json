@@ -1,0 +1,162 @@
+{
+  "id": "75c72194-d7f5-4893-9c82-7abdedaddd2b",
+  "dataset": "dev",
+  "version": "05558940ca0b395176a7cfc115e71f2012d0bb3f47577f69d9464ad0c6e37035",
+  "size": 18,
+  "embedding": "sentence-transformers/all-MiniLM-L6-v2",
+  "reranker": "cross-encoder/ms-marco-MiniLM-L6-v2",
+  "generator": "structured",
+  "strategies": {
+    "vector": {
+      "precision5": 0.3066666666666667,
+      "precision10": 0.19333333333333333,
+      "recall5": 0.8111111111111111,
+      "recall10": 0.9777777777777777,
+      "rr": 0.9555555555555556,
+      "ndcg10": 0.8568341939218422,
+      "path_correct": 0.9166666666666666,
+      "citation_precision": 1.0,
+      "citation_recall": 0.9166666666666666,
+      "evidence_complete": 0.9166666666666666,
+      "n": 18,
+      "accuracy": 0.9444444444444444,
+      "wilson95": [
+        0.7424220019799247,
+        0.9901250641690756
+      ],
+      "multi_accuracy": 0.8888888888888888,
+      "p50": 0.04230825000013283,
+      "p95": 0.07344050000028801,
+      "error_rate": 0.0,
+      "abstention_precision": 0.8571428571428571,
+      "abstention_recall": 1.0,
+      "failed": [
+        "dev-16"
+      ],
+      "citation_failures": [
+        "dev-16"
+      ],
+      "path_failures": [
+        "dev-16"
+      ],
+      "tokens": 0,
+      "cost": null
+    },
+    "fusion": {
+      "precision5": 0.4,
+      "precision10": 0.2,
+      "recall5": 1.0,
+      "recall10": 1.0,
+      "rr": 0.9666666666666667,
+      "ndcg10": 0.9372528502306826,
+      "path_correct": 1,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "evidence_complete": 1,
+      "n": 18,
+      "accuracy": 1.0,
+      "wilson95": [
+        0.8241154494176252,
+        1.0
+      ],
+      "multi_accuracy": 1.0,
+      "p50": 0.04384049999953277,
+      "p95": 0.05960589999995136,
+      "error_rate": 0.0,
+      "abstention_precision": 1.0,
+      "abstention_recall": 1.0,
+      "failed": [],
+      "citation_failures": [],
+      "path_failures": [],
+      "tokens": 0,
+      "cost": null
+    },
+    "graph_raw": {
+      "precision5": 0.4,
+      "precision10": 0.2,
+      "recall5": 1.0,
+      "recall10": 1.0,
+      "rr": 1.0,
+      "ndcg10": 1.0,
+      "path_correct": 1,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "evidence_complete": 1,
+      "n": 18,
+      "accuracy": 1.0,
+      "wilson95": [
+        0.8241154494176252,
+        1.0
+      ],
+      "multi_accuracy": 1.0,
+      "p50": 0.0687142999995558,
+      "p95": 0.12138860000050045,
+      "error_rate": 0.0,
+      "abstention_precision": 1.0,
+      "abstention_recall": 1.0,
+      "failed": [],
+      "citation_failures": [],
+      "path_failures": [],
+      "tokens": 0,
+      "cost": null
+    },
+    "graph": {
+      "precision5": 0.4,
+      "precision10": 0.2,
+      "recall5": 1.0,
+      "recall10": 1.0,
+      "rr": 1.0,
+      "ndcg10": 1.0,
+      "path_correct": 1,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "evidence_complete": 1,
+      "n": 18,
+      "accuracy": 1.0,
+      "wilson95": [
+        0.8241154494176252,
+        1.0
+      ],
+      "multi_accuracy": 1.0,
+      "p50": 0.20712474999982078,
+      "p95": 1.0978068000003987,
+      "error_rate": 0.0,
+      "abstention_precision": 1.0,
+      "abstention_recall": 1.0,
+      "failed": [],
+      "citation_failures": [],
+      "path_failures": [],
+      "tokens": 0,
+      "cost": null
+    },
+    "adaptive": {
+      "precision5": 0.4,
+      "precision10": 0.2,
+      "recall5": 1.0,
+      "recall10": 1.0,
+      "rr": 1.0,
+      "ndcg10": 1.0,
+      "path_correct": 1,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "evidence_complete": 1,
+      "n": 18,
+      "accuracy": 1.0,
+      "wilson95": [
+        0.8241154494176252,
+        1.0
+      ],
+      "multi_accuracy": 1.0,
+      "p50": 0.24595374999898922,
+      "p95": 0.4395421000008355,
+      "error_rate": 0.0,
+      "abstention_precision": 1.0,
+      "abstention_recall": 1.0,
+      "failed": [],
+      "citation_failures": [],
+      "path_failures": [],
+      "tokens": 0,
+      "cost": null
+    }
+  }
+}

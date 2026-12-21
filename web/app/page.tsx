@@ -11,6 +11,7 @@ type Citation = {
   start_cp: number;
   end_cp: number;
 };
+import { RunHistory, type Run } from "./runs";
 import { Inspection, Evaluation, type Trace } from "./inspection";
 type Result = Trace & {
   status: string;
@@ -18,6 +19,21 @@ type Result = Trace & {
   answer: string | null;
   citations: Citation[];
   hops: number;
+  summary: string;
+  resolved_question?: string;
+  verification: {
+    claim_id: string | null;
+    status: string;
+    confidence: string;
+  }[];
+  evidence_paths: {
+    direction: number;
+    document_id: string;
+    predicate: string;
+    subject: string;
+    object: string;
+    quote: string;
+  }[][];
   executed_mode: string;
 };
 
@@ -34,6 +50,32 @@ export default function Home() {
     [source, setSource] = useState<Citation>();
   const [me, setMe] = useState<{ actor: string; role: string }>();
   const [members, setMembers] = useState<{ actor: string; role: string }[]>([]);
+  const [threads, setThreads] = useState<{ id: string; title: string }[]>([]);
+  const [thread, setThread] = useState("");
+  const [messages, setMessages] = useState<
+    { id: string; role: string; content: string; details: Result }[]
+  >([]);
+  const [pairs, setPairs] = useState<
+    {
+      id: string;
+      status: string;
+      names: string[];
+      sources: { quote: string }[];
+      features: { score: number };
+    }[]
+  >([]);
+  async function openThread(id: string) {
+    setSource(undefined);
+    setResult(undefined);
+    setMessages([]);
+    setThread(id);
+    if (id) {
+      const data = await api("/conversations/" + id);
+      setMessages(data.messages);
+      setResult(data.messages.at(-1)?.details);
+    }
+  }
+  const [runs, setRuns] = useState<Run[]>([]);
   const base = "/v1/workspaces/" + encodeURIComponent(workspace.trim());
   async function api(
     path: string,
@@ -75,6 +117,10 @@ export default function Home() {
   async function refresh() {
     const identity = await api("/membership");
     setMe(identity);
+    setRuns(await api("/runs"));
+    setThreads(await api("/conversations"));
+    setPairs(identity.role === "admin" ? await api("/entities") : []);
+    if (thread) await openThread(thread);
     setMembers(identity.role === "admin" ? await api("/members") : []);
     let next = "",
       items: Doc[] = [];
@@ -159,6 +205,54 @@ export default function Home() {
       ) : (
         <div className="grid">
           <aside>
+            <small>CONVERSATIONS</small>
+            <button
+              disabled={!!busy}
+              onClick={() => task("Starting", () => openThread(""))}
+            >
+              + New conversation
+            </button>
+            {threads.map((t) => (
+              <button
+                key={t.id}
+                className="passage"
+                aria-pressed={thread === t.id}
+                disabled={!!busy}
+                onClick={() => task("Opening", () => openThread(t.id))}
+              >
+                {t.title}
+              </button>
+            ))}
+            {thread && (
+              <div>
+                {["Rename", "Reset", "Remove"].map((op) => (
+                  <button
+                    key={op}
+                    disabled={!!busy}
+                    onClick={() =>
+                      task(op, async () => {
+                        const url = "/conversations/" + thread;
+                        if (op === "Rename") {
+                          const title = prompt("Conversation title");
+                          if (title)
+                            await api(url, "PATCH", JSON.stringify({ title }));
+                        } else if (confirm(op + " this conversation?")) {
+                          await api(
+                            url + (op === "Reset" ? "?reset=true" : ""),
+                            "DELETE",
+                          );
+                          await openThread(op === "Remove" ? "" : thread);
+                        }
+                        setThreads(await api("/conversations"));
+                      })
+                    }
+                  >
+                    {op}
+                  </button>
+                ))}
+              </div>
+            )}
+            <hr />
             <small>LIBRARY · {docs.length}</small>
             <details>
               <summary>
@@ -286,19 +380,41 @@ export default function Home() {
           <section>
             <small>ASK YOUR DOCUMENTS</small>
             <h1>Trace the evidence</h1>
+            {messages.length === 0 && (
+              <p>Start with a question about your library.</p>
+            )}
+            {messages.map((m, i) => (
+              <div key={m.id} className="turn">
+                {m.role === "user" ? (
+                  <strong>{m.content}</strong>
+                ) : i < messages.length - 1 ? (
+                  <button
+                    onClick={() => {
+                      setResult(m.details);
+                      setSource(undefined);
+                    }}
+                  >
+                    {m.content || "Insufficient evidence"} - Inspect
+                  </button>
+                ) : null}
+              </div>
+            ))}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 task("Finding evidence", async () => {
                   setSource(undefined);
                   setResult(undefined);
-                  setResult(
-                    await api(
-                      "/answers",
-                      "POST",
-                      JSON.stringify({ question, mode }),
-                    ),
+                  const id =
+                    thread || (await api("/conversations", "POST", "{}")).id;
+                  await api(
+                    "/conversations/" + id + "/messages",
+                    "POST",
+                    JSON.stringify({ question, mode }),
                   );
+                  setQuestion("");
+                  await openThread(id);
+                  setThreads(await api("/conversations"));
                 });
               }}
             >
@@ -329,6 +445,18 @@ export default function Home() {
               </footer>
             </form>
             <Evaluation />
+            <RunHistory
+              runs={runs}
+              save={
+                me?.role === "admin"
+                  ? (file) =>
+                      task("Importing", async () => {
+                        await api("/runs", "POST", await file.text());
+                        setRuns(await api("/runs"));
+                      })
+                  : undefined
+              }
+            />
             {result && (
               <div className="answer">
                 <small>
@@ -339,6 +467,55 @@ export default function Home() {
                   {result.answer ||
                     "Insufficient evidence in the active documents."}
                 </p>
+                <div className="reason-summary">{result.summary}</div>
+                {result.resolved_question && (
+                  <div className="resolved">
+                    Question used for retrieval &middot;{" "}
+                    {result.resolved_question}
+                  </div>
+                )}
+                <div className="checks">
+                  {result.verification?.map((v, i) => (
+                    <span key={i} data-ok={v.status === "SUPPORTED"}>
+                      {v.claim_id && "Claim " + v.claim_id + " / "}
+                      {v.status
+                        .replaceAll("_", " ")
+                        .toLowerCase()} &middot;{" "}
+                      {v.confidence.replaceAll("_", " ")}
+                    </span>
+                  ))}
+                </div>
+                {result.evidence_paths?.map((path, i) => (
+                  <details className="path" key={i} open={i === 0}>
+                    <summary>
+                      Evidence path {i + 1} &middot; {path.length}{" "}
+                      {path.length === 1 ? "link" : "links"}
+                    </summary>
+                    <ol>
+                      {path.map((edge, j) => (
+                        <li key={j}>
+                          <span className="step">{j + 1}</span>
+                          <b>
+                            {edge.direction === 1 ? edge.subject : edge.object}
+                          </b>
+                          <span className="relation">
+                            {edge.direction === 1 ? "" : "\u2190 "}
+                            {edge.predicate}
+                            {edge.direction === 1 ? " \u2192" : ""}
+                          </span>
+                          <b>
+                            {edge.direction === 1 ? edge.object : edge.subject}
+                          </b>
+                          <span className="file">
+                            {docs.find(
+                              (d) => d.document_id === edge.document_id,
+                            )?.display_name || "Source"}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                ))}
                 {result.reason === "extractive_only" && (
                   <em>Source excerpts only. No generated conclusion.</em>
                 )}
@@ -379,6 +556,53 @@ export default function Home() {
                   </article>
                 ))}
               </div>
+            )}
+            {me?.role === "admin" && (
+              <details>
+                <summary>Review identities ({pairs.length})</summary>
+                {!pairs.length && <p>No pending matches.</p>}
+                {pairs.map((p) => (
+                  <article key={p.id}>
+                    <strong>{p.names.join(" / ")}</strong>
+                    <p>
+                      {p.status} - review score {p.features.score}
+                    </p>
+                    {p.sources.map((source, i) => (
+                      <blockquote key={i}>{source.quote}</blockquote>
+                    ))}
+                    {(p.status === "approve"
+                      ? ["rollback"]
+                      : p.status === "separate"
+                        ? []
+                        : ["approve", "reject", "advice"]
+                    ).map((action) => (
+                      <button
+                        key={action}
+                        disabled={!!busy}
+                        onClick={() =>
+                          task(action, async () => {
+                            const value = await api(
+                              "/entities/" + p.id + "/" + action,
+                              "POST",
+                            );
+                            if (action === "advice")
+                              alert(
+                                value.match === null
+                                  ? "No resolver configured"
+                                  : value.match
+                                    ? "Possible match"
+                                    : "Keep separate",
+                              );
+                            else await refresh();
+                          })
+                        }
+                      >
+                        {action}
+                      </button>
+                    ))}
+                  </article>
+                ))}
+              </details>
             )}
           </section>
         </div>
